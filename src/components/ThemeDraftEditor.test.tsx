@@ -43,3 +43,29 @@ test('diagnostics show seed, final color and derived input without inventing a f
   expect(failure).toHaveTextContent('Seed to adjust: primary');
   expect(failure).toHaveTextContent('Color change: #ffeeaa → No valid adjustment found.');
 });
+
+
+test('color swatches follow typed seeds and picking a color updates the seed', () => {
+  const draft = THEME_DEFINITIONS[0];
+  const update = jest.fn();
+  const { rerender } = render(<ThemeDraftEditor draft={draft} compilation={compileTheme(draft)} update={update} reset={jest.fn()} />);
+  const picker = screen.getByLabelText('Pick primary seed color');
+  expect(picker).toHaveAttribute('type', 'color');
+  expect(picker).toHaveValue(draft.seeds.primary.toLowerCase());
+  fireEvent.change(picker, { target: { value: '#123456' } });
+  expect(update).toHaveBeenLastCalledWith({ ...draft, seeds: { ...draft.seeds, primary: '#123456' } });
+  const edited = { ...draft, seeds: { ...draft.seeds, primary: '#abcdef' } };
+  rerender(<ThemeDraftEditor draft={edited} compilation={compileTheme(edited)} update={update} reset={jest.fn()} />);
+  expect(picker).toHaveValue('#abcdef');
+});
+
+test('gradient swatches edit the first hex stop while preserving the gradient', () => {
+  Object.defineProperty(globalThis.CSS, 'supports', { configurable: true, value: jest.fn(() => true) });
+  const draft = { ...THEME_DEFINITIONS[0], mode: 'mixed' as const, gradients: { canvas: 'linear-gradient(to bottom, #123456, #abcdef)' } };
+  const update = jest.fn();
+  render(<ThemeDraftEditor draft={draft} compilation={compileTheme(draft)} update={update} reset={jest.fn()} />);
+  fireEvent.change(screen.getByLabelText('Pick Canvas gradient color'), { target: { value: '#654321' } });
+  expect(update).toHaveBeenLastCalledWith({ ...draft, gradients: { canvas: 'linear-gradient(to bottom, #654321, #abcdef)' } });
+  expect(screen.getByLabelText('Pick on-canvas seed color')).toHaveAttribute('type', 'color');
+  expect(screen.getByLabelText('Pick Surface background color')).toHaveAttribute('type', 'color');
+});

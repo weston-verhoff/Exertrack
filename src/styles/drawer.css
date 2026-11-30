@@ -82,6 +82,7 @@
 
 .workout-details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -135,11 +136,25 @@
   background: var(--_context-surface-raised);
 }
 
+.workout-details__section-header {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  margin: -1rem -1rem 1rem;
+  padding: 0.75rem 1rem;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--_context-border);
+  border-radius: 11px 11px 0 0;
+  background: var(--_context-emphasis);
+  color: var(--_context-on-emphasis);
+}
+
 .workout-details__section-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0 0 1rem;
+  margin: 0;
+  color: inherit;
   font-size: 1.2rem;
 }
 
@@ -148,14 +163,13 @@
 }
 
 .workout-details__summaries {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
 .workout-details__summaries > .workout-details__section {
-  flex: 1 1 max-content;
-  min-width: min(100%, 16rem);
+  min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -245,83 +259,6 @@
   justify-content: center;
 }
 
-@media screen and (min-width: 960px) {
-  .workout-details--full-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .workout-details--full-page > .workout-details__section--exercises {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 1.25rem 1rem;
-  }
-
-  .workout-details--full-page
-    > .workout-details__section--exercises
-    > .workout-details__section-title,
-  .workout-details--full-page
-    > .workout-details__section--exercises
-    > .workout-details__save,
-  .workout-details--full-page
-    > .workout-details__section--exercises
-    > p {
-    grid-column: 1 / -1;
-  }
-
-  .workout-details--full-page
-    > .workout-details__section--exercises
-    > .exercise-item {
-    min-width: 0;
-    margin-bottom: 0;
-  }
-
-  .workout-details--full-page
-    > .workout-details__section--exercises
-    > .exercise-item:nth-of-type(odd):nth-last-of-type(2) {
-    grid-column: 1 / -1;
-    width: calc((100% - 1rem) / 2);
-    justify-self: center;
-  }
-
-  .workout-details--full-page > .workout-details__summaries {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    align-items: stretch;
-  }
-
-  .workout-details--full-page
-    > .workout-details__summaries
-    > .workout-details__section {
-    display: flex;
-    min-width: 0;
-    width: 100%;
-    max-width: none;
-    flex-direction: column;
-    box-sizing: border-box;
-    padding: 3rem;
-  }
-
-  .workout-details--full-page
-    > .workout-details__summaries
-    > .workout-details__section:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    width: calc((100% - 1rem) / 2);
-    justify-self: center;
-  }
-
-  .workout-details--full-page
-    > .workout-details__summaries
-    > .workout-details__section
-    > ul {
-    width: fit-content;
-    margin: 0;
-    padding-left: 1.25rem;
-    text-align: left;
-  }
-}
-
 @media screen and (max-width: 800px){
 	.drawer-panel {
 		max-width: 90%;
@@ -331,3 +268,34 @@
 		padding-right: 0px;
 	}
 }
+
+.workout-details__next-set {
+  padding: 1rem;
+  border: 1px solid var(--color-border-accent-secondary);
+  border-radius: 12px;
+  background: var(--color-accent-secondary-subtle);
+  color: var(--color-on-accent-secondary-subtle);
+}
+
+.workout-details__next-set h2 { margin: 0 0 1rem; color: inherit; font-size: 1.2rem; }
+.workout-details__next-set-row, .workout-details__next-set-metrics,
+.workout-details__next-set-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.workout-details__next-set-info { display: grid; gap: 0.2rem; margin-right: auto; }
+.workout-details__next-set-metrics { gap: 0.25rem; }
+.workout-details__next-set .metric-field__control {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+}
+.workout-details__next-set-actions { margin-top: 1rem; }
+.workout-details__text-button {
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.workout-details__text-button:disabled { opacity: 0.5; cursor: default; }

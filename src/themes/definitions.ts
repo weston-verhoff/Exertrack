@@ -12,7 +12,7 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
     seeds: { canvas: '#f6f3f7', surface: '#000000', text: '#ffffff', primary: '#cf337f', secondary: '#008eab', info: '#008eab', success: '#397c59', danger: '#b83b48', onSurface: '#ffffff', onCanvas: '#000000' },
     surfaceBackground: '#1D2D40' },
   { id: 'neon', name: 'Neon', mode: 'dark', generatorVersion: 1, brand: 'neon',
-    seeds: { canvas: '#0f0b18', surface: '#1a1526', text: '#fffaff', primary: '#ff2ca8', secondary: '#20e3f0', info: '#20e3f0', success: '#65fbd2', danger: '#ff6b82' } },
+    seeds: { canvas: '#0f0b18', surface: '#1a1526', text: '#fffaff', primary: '#e6008a', secondary: '#20e3f0', info: '#20e3f0', success: '#65fbd2', danger: '#ff6b82' } },
   { id: 'monokai', name: 'Monokai', mode: 'dark', generatorVersion: 1,
     seeds: { canvas: '#272822', surface: '#32332d', text: '#f8f8f2', primary: '#ff679d', secondary: '#c7a7ff', info: '#8ee7f4', success: '#c4ed6b', danger: '#ff786f' } },
   { id: 'sunset', name: 'Sunset', mode: 'mixed', generatorVersion: 1, decoration: 'atmosphere',

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WorkoutDetails } from './WorkoutDetails';
 import { WorkoutExercise } from '../types/workout';
 import {
@@ -97,7 +97,7 @@ const renderDetails = (
   );
 
 describe('WorkoutDetails layout', () => {
-  it('scopes the wide two-column layout to the full-page view', () => {
+  it('identifies the full-page view separately from the drawer', () => {
     const drawerView = renderDetails(strengthExercise);
     expect(drawerView.container.firstChild).not.toHaveClass(
       'workout-details--full-page'
@@ -110,7 +110,7 @@ describe('WorkoutDetails layout', () => {
     );
   });
 
-  it('keeps exercises and training summaries in mobile reading order', () => {
+  it('keeps exercises and training summaries in reading order', () => {
     renderDetails(strengthExercise, true);
 
     const exercises = screen.getByRole('heading', { name: 'Exercises' });
@@ -139,7 +139,7 @@ describe('WorkoutDetails layout', () => {
 
   it('places uppercase metric labels below their fields', () => {
     const { container } = renderDetails(strengthExercise);
-    const fields = container.querySelectorAll('.metric-field');
+    const fields = container.querySelectorAll('.workout-details__section--exercises .metric-field');
 
     expect(fields).toHaveLength(2);
     expect(fields[0]).toHaveTextContent('REPS');
@@ -256,7 +256,7 @@ describe('WorkoutDetails cardio controls', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Segment' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Segment 1:/)).not.toBeInTheDocument();
-    expect(screen.getByText(/DIST \(KM\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/DIST \(KM\)/)).toHaveLength(2);
   });
 
   it('shows segment controls when laps are enabled', () => {
@@ -390,5 +390,51 @@ describe('WorkoutDetails training summaries', () => {
     expect(screen.getByRole('heading', { name: 'Sets by Muscle Group' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sets by Exercise' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Cardio Summary' })).not.toBeInTheDocument();
+  });
+});
+
+
+describe('WorkoutDetails next set', () => {
+  beforeEach(() => {
+    jest.mocked(updateWorkoutSetCompletion).mockReset();
+    jest.mocked(updateWorkoutSetCompletion).mockResolvedValue({ data: null, error: null });
+  });
+
+  it('shows read-only metrics in workout order and skips without completing', () => {
+    renderDetails([strengthExercise, cardioExercise(true)], true);
+    const section = screen.getByRole('region', { name: 'Next Set' });
+    expect(within(section).getByText('Running')).toBeInTheDocument();
+    expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(section).getByText('MIN')).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
+    expect(within(section).getByText(strengthExercise.exercise!.name)).toBeInTheDocument();
+    expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
+    fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
+    expect(within(section).getByText('Running')).toBeInTheDocument();
+  });
+
+  it('persists completion of the displayed set', async () => {
+    renderDetails(strengthExercise, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
+    await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({
+      setId: strengthExercise.workout_sets[0].id, completed: true,
+    }));
+  });
+
+  it('marks all pending sets complete, including skipped sets', async () => {
+    renderDetails([strengthExercise, cardioExercise(true)], true);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip Set' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark All Complete' }));
+    await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledTimes(2));
+    expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true });
+    expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({
+      setId: strengthExercise.workout_sets[0].id, completed: true,
+    });
+  });
+
+  it('shows a completed state when no incomplete sets remain', () => {
+    renderDetails({ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) });
+    expect(screen.getByText('All sets complete!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Complete Set' })).not.toBeInTheDocument();
   });
 });

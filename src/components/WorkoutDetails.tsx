@@ -142,6 +142,45 @@ export function WorkoutDetails({
       })),
     }));
 
+  const [skippedSetKeys, setSkippedSetKeys] = useState<string[]>([]);
+  useEffect(() => setSkippedSetKeys([]), [workoutId]);
+
+  const pendingSets = [...exercises]
+    .sort((a, b) => a.order - b.order)
+    .flatMap(exercise => [...exercise.workout_sets]
+      .sort((a, b) => a.set_number - b.set_number)
+      .filter(set => !set.completed)
+      .map(set => ({ exercise, set, key: `${exercise.id}:${set.set_number}` })));
+  const nextSet = pendingSets.find(item => !skippedSetKeys.includes(item.key)) ?? pendingSets[0];
+  const completionBusy = updatingCompletionSetId !== null;
+
+  const completeSets = async (sets: WorkoutSet[]) => {
+    if (authLoading || !userId || completionBusy || sets.some(set => !set.id)) return;
+    setUpdatingCompletionSetId(sets[0]?.id ?? 'all');
+    const completedIds = new Set<string>();
+    try {
+      for (const set of sets) {
+        const { error } = await updateWorkoutSetCompletion({ setId: set.id!, completed: true });
+        if (error) throw new Error(String(error));
+        completedIds.add(set.id!);
+      }
+    } catch (error) {
+      console.error(error);
+      showAlert('Failed to complete all selected sets. Please try again.', { tone: 'error' });
+    } finally {
+      if (completedIds.size > 0) {
+        const updated = exercises.map(exercise => ({
+          ...exercise,
+          workout_sets: exercise.workout_sets.map(set =>
+            set.id && completedIds.has(set.id) ? { ...set, completed: true } : set),
+        }));
+        onExercisesChange(updated);
+        onPersistedExercisesChange?.(updated);
+      }
+      setUpdatingCompletionSetId(null);
+    }
+  };
+
   /* ------------------ Derived Data ------------------ */
 	const getNextSetNumber = (sets: WorkoutSet[]) =>
 			sets.length > 0 ? Math.max(...sets.map(set => set.set_number)) + 1 : 1;
@@ -189,6 +228,43 @@ export function WorkoutDetails({
 
   return (
     <div className={`workout-details${fullPage ? ' workout-details--full-page' : ''}`}>
+      <section className="workout-details__next-set" aria-labelledby="next-set-title">
+        <h2 id="next-set-title">Next Set</h2>
+        {nextSet ? <>
+          <div className="workout-details__next-set-row" aria-live="polite">
+            <div className="workout-details__next-set-info">
+              <strong>{nextSet.exercise.exercise?.name ?? 'Unknown'}</strong>
+              <span>{nextSet.exercise.exercise?.target_muscle ?? 'Unknown'}</span>
+              <small>Set {nextSet.set.set_number}</small>
+            </div>
+            <div className="workout-details__next-set-metrics">
+              {(nextSet.exercise.exercise?.exercise_type === 'cardio' ? [
+                { value: Math.round((nextSet.set.duration_seconds ?? 0) / 60), label: 'MIN' },
+                { value: nextSet.set.distance_value ?? 0, label: `DIST (${(nextSet.set.distance_unit ?? nextSet.exercise.exercise?.default_distance_unit ?? fallbackDistanceUnit).toUpperCase()})` },
+              ] : [
+                { value: nextSet.set.reps ?? 0, label: 'REPS' },
+                { value: nextSet.set.weight ?? 0, label: weightUnitLabel },
+              ]).map(metric => <span className="metric-field" key={metric.label}>
+                <span className="metric-field__control">{metric.value}</span>
+                <span className="metric-field__label">{metric.label}</span>
+              </span>)}
+            </div>
+          </div>
+          <div className="workout-details__next-set-actions">
+            <WorkoutButton label={completionBusy ? 'Completing...' : 'Complete Set'}
+              icon={<CheckCircle2 size={18} />} disabled={completionBusy || authLoading || !userId || !nextSet.set.id}
+              onClick={() => completeSets([nextSet.set])} />
+            <button type="button" className="workout-details__text-button"
+              disabled={completionBusy || pendingSets.length < 2}
+              onClick={() => setSkippedSetKeys(previous =>
+                previous.includes(nextSet.key) ? [nextSet.key] : [...previous, nextSet.key])}>Skip Set</button>
+            <button type="button" className="workout-details__text-button"
+              disabled={completionBusy || authLoading || !userId || pendingSets.some(item => !item.set.id)}
+              onClick={() => completeSets(pendingSets.map(item => item.set))}>Mark All Complete</button>
+          </div>
+        </> : <p role="status">{exercises.some(exercise => exercise.workout_sets.length > 0)
+          ? 'All sets complete!' : 'No sets in this workout yet.'}</p>}
+      </section>
       <header className="workout-details__header">
       <label className="workout-details__date">
         <span>Date</span>
@@ -206,9 +282,11 @@ export function WorkoutDetails({
       </header>
 
       <section className="workout-details__section workout-details__section--exercises">
-      <h2 className="workout-details__section-title">
-        <Dumbbell aria-hidden="true" size={24} /> Exercises
-      </h2>
+        <header className="workout-details__section-header">
+          <h2 className="workout-details__section-title">
+            <Dumbbell aria-hidden="true" size={24} /> Exercises
+          </h2>
+        </header>
 
       {exercises.map(we => {
         const isCardio = we.exercise?.exercise_type === 'cardio';
@@ -475,9 +553,11 @@ export function WorkoutDetails({
         <div className="workout-details__summaries">
         {strengthExercises.length > 0 && (
         <section className="workout-details__section">
-	      <h2 className="workout-details__section-title">
-          <Brain aria-hidden="true" size={24} /> Sets by Muscle Group
-        </h2>
+        <header className="workout-details__section-header">
+          <h2 className="workout-details__section-title">
+            <Brain aria-hidden="true" size={24} /> Sets by Muscle Group
+          </h2>
+        </header>
 	      <ul>
 	        {Object.entries(setsByMuscle).map(([muscle, sets]) => (
 	          <li key={muscle}>
@@ -490,9 +570,11 @@ export function WorkoutDetails({
 
         {strengthExercises.length > 0 && (
         <section className="workout-details__section">
-	      <h2 className="workout-details__section-title">
-          <BarChart3 aria-hidden="true" size={24} /> Sets by Exercise
-        </h2>
+        <header className="workout-details__section-header">
+          <h2 className="workout-details__section-title">
+            <BarChart3 aria-hidden="true" size={24} /> Sets by Exercise
+          </h2>
+        </header>
 	      <ul>
 	        {setsByExercise.map((exercise, i) => (
 	          <li key={i}>
@@ -505,9 +587,11 @@ export function WorkoutDetails({
 
         {cardioExercises.length > 0 && (
         <section className="workout-details__section">
-	      <h2 className="workout-details__section-title">
-          <Timer aria-hidden="true" size={24} /> Cardio Summary
-        </h2>
+        <header className="workout-details__section-header">
+          <h2 className="workout-details__section-title">
+            <Timer aria-hidden="true" size={24} /> Cardio Summary
+          </h2>
+        </header>
 	      <ul>
 	        {cardioSummary.map((entry, index) => (
 	          <li key={`${entry.name}-${index}`}>
