@@ -277,18 +277,19 @@
   color: var(--color-on-accent-secondary-subtle);
 }
 
-.workout-details__next-set h2 { margin: 0 0 1rem; color: inherit; font-size: 1.2rem; }
+.workout-details__next-set h2 { margin: 0; color: inherit; font-size: 1.2rem; font-weight: 400; }
 .workout-details__next-set-row, .workout-details__next-set-metrics,
 .workout-details__next-set-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.workout-details__next-set-info { display: grid; gap: 0.2rem; margin-right: auto; }
-.workout-details__next-set-metrics { gap: 0.25rem; }
-.workout-details__next-set .metric-field__control {
-  border-color: currentColor;
-  background: transparent;
+.workout-details__next-set-info { min-width: 0; flex-basis: 100%; }
+.workout-details__next-set-metrics { gap: 1.5rem; }
+.workout-details__next-set-value {
   color: inherit;
-  font-size: 1.2rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
-.workout-details__next-set-actions { margin-top: 1rem; }
+.workout-details__next-set-actions { margin-left: auto; justify-content: flex-end; }
 .workout-details__text-button {
   padding: 0.5rem;
   border: 0;

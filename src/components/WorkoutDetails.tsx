@@ -229,13 +229,10 @@ export function WorkoutDetails({
   return (
     <div className={`workout-details${fullPage ? ' workout-details--full-page' : ''}`}>
       <section className="workout-details__next-set" aria-labelledby="next-set-title">
-        <h2 id="next-set-title">Next Set</h2>
         {nextSet ? <>
           <div className="workout-details__next-set-row" aria-live="polite">
             <div className="workout-details__next-set-info">
-              <strong>{nextSet.exercise.exercise?.name ?? 'Unknown'}</strong>
-              <span>{nextSet.exercise.exercise?.target_muscle ?? 'Unknown'}</span>
-              <small>Set {nextSet.set.set_number}</small>
+              <h2 id="next-set-title"><strong>Next Set:</strong> {nextSet.exercise.exercise?.name ?? 'Unknown'} (Set {nextSet.set.set_number})</h2>
             </div>
             <div className="workout-details__next-set-metrics">
               {(nextSet.exercise.exercise?.exercise_type === 'cardio' ? [
@@ -245,11 +242,10 @@ export function WorkoutDetails({
                 { value: nextSet.set.reps ?? 0, label: 'REPS' },
                 { value: nextSet.set.weight ?? 0, label: weightUnitLabel },
               ]).map(metric => <span className="metric-field" key={metric.label}>
-                <span className="metric-field__control">{metric.value}</span>
+                <span className="workout-details__next-set-value">{metric.value}</span>
                 <span className="metric-field__label">{metric.label}</span>
               </span>)}
             </div>
-          </div>
           <div className="workout-details__next-set-actions">
             <WorkoutButton label={completionBusy ? 'Completing...' : 'Complete Set'}
               icon={<CheckCircle2 size={18} />} disabled={completionBusy || authLoading || !userId || !nextSet.set.id}
@@ -262,8 +258,9 @@ export function WorkoutDetails({
               disabled={completionBusy || authLoading || !userId || pendingSets.some(item => !item.set.id)}
               onClick={() => completeSets(pendingSets.map(item => item.set))}>Mark All Complete</button>
           </div>
-        </> : <p role="status">{exercises.some(exercise => exercise.workout_sets.length > 0)
-          ? 'All sets complete!' : 'No sets in this workout yet.'}</p>}
+          </div>
+        </> : <><h2 id="next-set-title">Next Set</h2><p role="status">{exercises.some(exercise => exercise.workout_sets.length > 0)
+          ? 'All sets complete!' : 'No sets in this workout yet.'}</p></>}
       </section>
       <header className="workout-details__header">
       <label className="workout-details__date">

@@ -402,15 +402,15 @@ describe('WorkoutDetails next set', () => {
 
   it('shows read-only metrics in workout order and skips without completing', () => {
     renderDetails([strengthExercise, cardioExercise(true)], true);
-    const section = screen.getByRole('region', { name: 'Next Set' });
-    expect(within(section).getByText('Running')).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: /^Next Set:/ });
+    expect(within(section).getByRole('heading', { name: 'Next Set: Running (Set 1)' })).toBeInTheDocument();
     expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(section).getByText('MIN')).toBeInTheDocument();
     fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
-    expect(within(section).getByText(strengthExercise.exercise!.name)).toBeInTheDocument();
+    expect(within(section).getByRole('heading', { name: `Next Set: ${strengthExercise.exercise!.name} (Set 1)` })).toBeInTheDocument();
     expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
     fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
-    expect(within(section).getByText('Running')).toBeInTheDocument();
+    expect(within(section).getByRole('heading', { name: 'Next Set: Running (Set 1)' })).toBeInTheDocument();
   });
 
   it('persists completion of the displayed set', async () => {
