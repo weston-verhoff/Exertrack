@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { WorkoutDetails } from './WorkoutDetails';
 import { WorkoutExercise } from '../types/workout';
 import {
+  insertWorkoutSet,
   updateWorkoutSetCompletion,
   updateWorkoutStatus,
 } from '../services/workoutService';
@@ -437,4 +438,62 @@ describe('WorkoutDetails next set', () => {
     expect(screen.getByText('All sets complete!')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Complete Set' })).not.toBeInTheDocument();
   });
+});
+
+
+describe('WorkoutDetails adding sets', () => {
+  beforeEach(() => {
+    jest.mocked(insertWorkoutSet).mockReset();
+    jest.mocked(insertWorkoutSet).mockResolvedValue({ data: { id: 'new-set', set_number: 3 }, error: null });
+  });
+
+  it('copies reps and weight from the highest numbered set, regardless of array order', async () => {
+    renderDetails({ ...strengthExercise, workout_sets: [
+      { id: 'last', set_number: 2, reps: 12, weight: 45 },
+      { id: 'first', set_number: 1, reps: 8, weight: 20 },
+    ] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Set' }));
+    await waitFor(() => expect(insertWorkoutSet).toHaveBeenCalledWith(expect.objectContaining({
+      setNumber: 3, reps: 12, weight: 45,
+    })));
+  });
+
+  it('preserves zero values from the last set', async () => {
+    renderDetails({ ...strengthExercise, workout_sets: [{ set_number: 1, reps: 0, weight: 0 }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Set' }));
+    await waitFor(() => expect(insertWorkoutSet).toHaveBeenCalledWith(expect.objectContaining({ reps: 0, weight: 0 })));
+  });
+
+  it('uses defaults when the exercise has no sets', async () => {
+    renderDetails({ ...strengthExercise, workout_sets: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Set' }));
+    await waitFor(() => expect(insertWorkoutSet).toHaveBeenCalledWith(expect.objectContaining({ setNumber: 1, reps: 8, weight: 0 })));
+  });
+
+  it('copies duration, distance and units when adding a cardio segment', async () => {
+    renderDetails(cardioExercise(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Segment' }));
+    await waitFor(() => expect(insertWorkoutSet).toHaveBeenCalledWith(expect.objectContaining({
+      setNumber: 2, durationSeconds: 1800, distanceValue: 4.1, distanceUnit: 'km', reps: null, weight: null,
+    })));
+  });
+});
+
+
+test('offers workout completion in the banner after the final set is complete', async () => {
+  jest.mocked(updateWorkoutStatus).mockResolvedValue({ data: null, error: null });
+  renderDetails({ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) }, true);
+  const banner = screen.getByRole('region', { name: 'Next Set' });
+  const button = within(banner).getByRole('button', { name: 'Complete Workout' });
+  expect(button).toHaveAttribute('data-intent', 'positive');
+  fireEvent.click(button);
+  await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalledWith({ workoutId: 'workout-1', userId: 'user-1', status: 'completed' }));
+});
+
+test('does not offer banner completion while sets remain or the workout has no sets', () => {
+  const view = renderDetails(strengthExercise, true);
+  expect(screen.queryByRole('button', { name: 'Complete Workout' })).not.toBeInTheDocument();
+  view.unmount();
+  renderDetails({ ...strengthExercise, workout_sets: [] }, true);
+  expect(screen.queryByRole('button', { name: 'Complete Workout' })).not.toBeInTheDocument();
 });

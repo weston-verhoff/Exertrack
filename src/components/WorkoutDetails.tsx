@@ -181,6 +181,28 @@ export function WorkoutDetails({
     }
   };
 
+  const completeWorkout = async () => {
+    if (authLoading || !userId || isCompleting) return;
+    setIsCompleting(true);
+    try {
+      const saved = await onSave({ announceSuccess: false });
+      if (!saved) return;
+
+      const { error } = await updateWorkoutStatus({ workoutId, userId, status: 'completed' });
+      if (error) {
+        console.error(error);
+        showAlert('Workout changes were saved, but the workout could not be marked completed.', { tone: 'error' });
+        return;
+      }
+
+      onStatusChange('completed');
+      showAlert('Workout completed!', { tone: 'success' });
+      if (!fullPage) onClose?.();
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
   /* ------------------ Derived Data ------------------ */
 	const getNextSetNumber = (sets: WorkoutSet[]) =>
 			sets.length > 0 ? Math.max(...sets.map(set => set.set_number)) + 1 : 1;
@@ -260,7 +282,15 @@ export function WorkoutDetails({
           </div>
           </div>
         </> : <><h2 id="next-set-title">Next Set</h2><p role="status">{exercises.some(exercise => exercise.workout_sets.length > 0)
-          ? 'All sets complete!' : 'No sets in this workout yet.'}</p></>}
+          ? 'All sets complete!' : 'No sets in this workout yet.'}</p>
+          {status !== 'completed' && exercises.some(exercise => exercise.workout_sets.length > 0) && (
+            <div className="workout-details__next-set-actions">
+              <WorkoutButton label={isCompleting ? 'Completing...' : 'Complete Workout'}
+                icon={<CheckCircle2 size={18} />} variant="secondary" intent="positive"
+                onClick={completeWorkout} disabled={isSaving || isCompleting || authLoading || !userId} />
+            </div>
+          )}
+        </>}
       </section>
       <header className="workout-details__header">
       <label className="workout-details__date">
@@ -296,19 +326,21 @@ export function WorkoutDetails({
 					<WorkoutButton
 					  label={addingSetId === we.id ? 'Adding...' : isCardio ? 'Add Segment' : 'Add Set'}
 					  icon=""
-					  variant="quiet"
+					  variant="secondary"
 					  onClick={async () => {
 					    if (authLoading || !userId) return;
 					    const nextSetNumber = getNextSetNumber(we.workout_sets);
+            const lastSet = [...we.workout_sets].sort((a, b) => b.set_number - a.set_number)[0];
 					    setAddingSetId(we.id);
 					    const { data, error } = await insertWorkoutSet({
 					      workoutExerciseId: we.id,
 					      setNumber: nextSetNumber,
-					      reps: isCardio ? null : 8,
-					      weight: isCardio ? null : 0,
-					      durationSeconds: isCardio ? 1800 : null,
+					      reps: isCardio ? null : lastSet?.reps ?? 8,
+					      weight: isCardio ? null : lastSet?.weight ?? 0,
+					      durationSeconds: isCardio ? lastSet?.duration_seconds ?? 1800 : null,
+            distanceValue: isCardio ? lastSet?.distance_value ?? null : null,
 					      distanceUnit: isCardio
-					        ? we.workout_sets[0]?.distance_unit ??
+					        ? lastSet?.distance_unit ??
 					          we.exercise?.default_distance_unit ??
 					          fallbackDistanceUnit
 					        : null,
@@ -609,31 +641,7 @@ export function WorkoutDetails({
 						  icon={<CheckCircle2 size={18} />}
 						  variant="secondary"
 						  intent="positive"
-						  onClick={async () => {
-								if (authLoading || !userId || isCompleting) return;
-                setIsCompleting(true);
-                try {
-                  const saved = await onSave({ announceSuccess: false });
-                  if (!saved) return;
-
-                  const { error } = await updateWorkoutStatus({
-                    workoutId,
-                    userId,
-                    status: 'completed',
-                  });
-                  if (error) {
-                    console.error(error);
-                    showAlert('Workout changes were saved, but the workout could not be marked completed.', { tone: 'error' });
-                    return;
-                  }
-
-						      onStatusChange('completed');
-                  showAlert('Workout completed!', { tone: 'success' });
-								if (!fullPage) onClose?.();
-                } finally {
-                  setIsCompleting(false);
-                }
-						  }}
+						  onClick={completeWorkout}
 						  disabled={isSaving || isCompleting}
 						/>
           </>
