@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { WorkoutDetails } from './WorkoutDetails';
 import { WorkoutExercise } from '../types/workout';
 import {
@@ -97,6 +98,8 @@ const renderDetails = (
     />
   );
 
+beforeEach(() => window.localStorage.clear());
+
 describe('WorkoutDetails layout', () => {
   it('identifies the full-page view separately from the drawer', () => {
     const drawerView = renderDetails(strengthExercise);
@@ -151,10 +154,9 @@ describe('WorkoutDetails layout', () => {
     });
   });
 
-  it('does not offer the retired workout runner action', () => {
+  it('offers Start in the inactive workout preview', () => {
     renderDetails(strengthExercise, true);
-
-    expect(screen.queryByRole('button', { name: 'Start Workout' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });
 
@@ -172,7 +174,7 @@ describe('WorkoutDetails completion', () => {
         workoutId="workout-1"
         date="2026-09-19"
         status="scheduled"
-        exercises={[strengthExercise]}
+        exercises={[{ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) }]}
         onDateChange={jest.fn()}
         onSave={onSave}
         onStatusChange={onStatusChange}
@@ -181,9 +183,8 @@ describe('WorkoutDetails completion', () => {
       />
     );
 
-    const completeButton = screen.getByRole('button', { name: 'Mark Completed' });
-    expect(completeButton).toHaveAttribute('data-intent', 'positive');
-    fireEvent.click(completeButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('completed'));
     expect(onSave).toHaveBeenCalledWith({ announceSuccess: false });
@@ -205,7 +206,7 @@ describe('WorkoutDetails completion', () => {
         workoutId="workout-1"
         date="2026-09-19"
         status="scheduled"
-        exercises={[strengthExercise]}
+        exercises={[{ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) }]}
         onDateChange={jest.fn()}
         onSave={onSave}
         onStatusChange={jest.fn()}
@@ -214,7 +215,8 @@ describe('WorkoutDetails completion', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Completed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(updateWorkoutStatus).not.toHaveBeenCalled();
@@ -233,7 +235,7 @@ describe('WorkoutDetails completion', () => {
         workoutId="workout-1"
         date="2026-09-19"
         status="scheduled"
-        exercises={[strengthExercise]}
+        exercises={[{ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) }]}
         onDateChange={jest.fn()}
         onSave={jest.fn().mockResolvedValue(true)}
         onStatusChange={onStatusChange}
@@ -242,7 +244,8 @@ describe('WorkoutDetails completion', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Completed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalled());
     expect(onStatusChange).not.toHaveBeenCalled();
@@ -257,7 +260,7 @@ describe('WorkoutDetails cardio controls', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Segment' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Segment 1:/)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/DIST \(KM\)/)).toHaveLength(2);
+    expect(screen.getAllByText(/DIST \(KM\)/)).toHaveLength(1);
   });
 
   it('shows segment controls when laps are enabled', () => {
@@ -395,48 +398,58 @@ describe('WorkoutDetails training summaries', () => {
 });
 
 
-describe('WorkoutDetails next set', () => {
+describe('WorkoutDetails progress banner', () => {
   beforeEach(() => {
     jest.mocked(updateWorkoutSetCompletion).mockReset();
     jest.mocked(updateWorkoutSetCompletion).mockResolvedValue({ data: null, error: null });
   });
 
-  it('shows read-only metrics in workout order and skips without completing', () => {
-    renderDetails([strengthExercise, cardioExercise(true)], true);
-    const section = screen.getByRole('region', { name: /^Next Set:/ });
-    expect(within(section).getByRole('heading', { name: 'Next Set: Running (Set 1)' })).toBeInTheDocument();
-    expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(within(section).getByText('MIN')).toBeInTheDocument();
-    fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
-    expect(within(section).getByRole('heading', { name: `Next Set: ${strengthExercise.exercise!.name} (Set 1)` })).toBeInTheDocument();
+  function StatefulDetails({ initial }: { initial: WorkoutExercise[] }) {
+    const [exercises, setExercises] = useState(initial);
+    return <WorkoutDetails workoutId="workout-1" date="2026-09-19" status="scheduled"
+      exercises={exercises} onDateChange={jest.fn()} onSave={jest.fn().mockResolvedValue(true)}
+      onStatusChange={jest.fn()} onExercisesChange={setExercises} onDelete={jest.fn()} />;
+  }
+
+  it('shows the next set after Start and offers Finish Workout after completion', async () => {
+    render(<StatefulDetails initial={[strengthExercise]} />);
+    expect(screen.getByText('This workout:')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const banner = screen.getByRole('region', { name: 'Workout progress' });
+    expect(within(banner).getByText('Bench Press')).toBeInTheDocument();
+    expect(within(banner).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Set Complete' }));
+    await waitFor(() => expect(within(banner).getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument());
+    expect(within(banner).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-2', completed: true });
+  });
+
+  it('skips a set without completing it and persists the active view', () => {
+    const drawer = render(<StatefulDetails initial={[strengthExercise]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip set' }));
+    expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
     expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
-    fireEvent.click(within(section).getByRole('button', { name: 'Skip Set' }));
-    expect(within(section).getByRole('heading', { name: 'Next Set: Running (Set 1)' })).toBeInTheDocument();
+    drawer.unmount();
+    render(<StatefulDetails initial={[strengthExercise]} />);
+    expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore set 1' }));
+    expect(screen.getByRole('button', { name: 'Set Complete' })).toBeInTheDocument();
   });
 
-  it('persists completion of the displayed set', async () => {
-    renderDetails(strengthExercise, true);
-    fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
-    await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({
-      setId: strengthExercise.workout_sets[0].id, completed: true,
-    }));
-  });
-
-  it('marks all pending sets complete, including skipped sets', async () => {
-    renderDetails([strengthExercise, cardioExercise(true)], true);
-    fireEvent.click(screen.getByRole('button', { name: 'Skip Set' }));
+  it('marks only the current exercise complete', async () => {
+    const bench = { ...strengthExercise, order: 0, workout_sets: [
+      strengthExercise.workout_sets[0],
+      { ...strengthExercise.workout_sets[0], id: 'set-3', set_number: 2 },
+    ] };
+    const running = { ...cardioExercise(true), order: 1 };
+    render(<StatefulDetails initial={[bench, running]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mark All Complete' }));
-    await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledTimes(2));
-    expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true });
-    expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({
-      setId: strengthExercise.workout_sets[0].id, completed: true,
-    });
-  });
-
-  it('shows a completed state when no incomplete sets remain', () => {
-    renderDetails({ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) });
-    expect(screen.getByText('All sets complete!')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Complete Set' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67'));
+    expect(updateWorkoutSetCompletion).toHaveBeenCalledTimes(2);
+    expect(updateWorkoutSetCompletion).not.toHaveBeenCalledWith({ setId: 'set-1', completed: true });
+    expect(screen.getByRole('region', { name: 'Workout progress' })).toHaveTextContent('Running');
   });
 });
 
@@ -483,17 +496,16 @@ describe('WorkoutDetails adding sets', () => {
 test('offers workout completion in the banner after the final set is complete', async () => {
   jest.mocked(updateWorkoutStatus).mockResolvedValue({ data: null, error: null });
   renderDetails({ ...strengthExercise, workout_sets: strengthExercise.workout_sets.map(set => ({ ...set, completed: true })) }, true);
-  const banner = screen.getByRole('region', { name: 'Next Set' });
-  const button = within(banner).getByRole('button', { name: 'Complete Workout' });
-  expect(button).toHaveAttribute('data-intent', 'positive');
-  fireEvent.click(button);
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  const banner = screen.getByRole('region', { name: 'Workout progress' });
+  fireEvent.click(within(banner).getByRole('button', { name: 'Finish Workout' }));
   await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalledWith({ workoutId: 'workout-1', userId: 'user-1', status: 'completed' }));
 });
 
 test('does not offer banner completion while sets remain or the workout has no sets', () => {
   const view = renderDetails(strengthExercise, true);
-  expect(screen.queryByRole('button', { name: 'Complete Workout' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
   view.unmount();
   renderDetails({ ...strengthExercise, workout_sets: [] }, true);
-  expect(screen.queryByRole('button', { name: 'Complete Workout' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
 });

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import '../styles/metric-fields.css';
 import { WorkoutButton } from './WorkoutButton';
+import { WorkoutProgressBanner } from './WorkoutProgressBanner';
 import { supabase } from '../supabase/client'
 import { WorkoutExercise, WorkoutSet } from '../types/workout';
 import { useAuth } from '../context/AuthContext';
@@ -20,7 +21,6 @@ import {
   BarChart3,
   Brain,
   CalendarCheck,
-  CheckCircle2,
   Copy,
   Dumbbell,
   Minus,
@@ -47,6 +47,20 @@ interface Props {
 	onDelete: () => void;
 	onClose?: () => void;
 	fullPage?: boolean;
+}
+
+function readProgressState(key: string): { active: boolean; skippedSetIds: string[] } {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+    return {
+      active: saved.active === true,
+      skippedSetIds: Array.isArray(saved.skippedSetIds)
+        ? saved.skippedSetIds.filter((id: unknown) => typeof id === 'string')
+        : [],
+    };
+  } catch {
+    return { active: false, skippedSetIds: [] };
+  }
 }
 
 type NumericInputProps = {
@@ -142,16 +156,22 @@ export function WorkoutDetails({
       })),
     }));
 
-  const [skippedSetKeys, setSkippedSetKeys] = useState<string[]>([]);
-  useEffect(() => setSkippedSetKeys([]), [workoutId]);
+  const progressStorageKey = `workout-progress:${userId ?? 'guest'}:${workoutId}`;
+  const [progressState, setProgressState] = useState(() => readProgressState(progressStorageKey));
+  useEffect(() => setProgressState(readProgressState(progressStorageKey)), [progressStorageKey]);
+  const changeProgress = (next: { active: boolean; skippedSetIds: string[] }) => {
+    setProgressState(next);
+    try { window.localStorage.setItem(progressStorageKey, JSON.stringify(next)); } catch { /* Storage can be unavailable. */ }
+  };
 
   const pendingSets = [...exercises]
     .sort((a, b) => a.order - b.order)
     .flatMap(exercise => [...exercise.workout_sets]
       .sort((a, b) => a.set_number - b.set_number)
       .filter(set => !set.completed)
-      .map(set => ({ exercise, set, key: `${exercise.id}:${set.set_number}` })));
-  const nextSet = pendingSets.find(item => !skippedSetKeys.includes(item.key)) ?? pendingSets[0];
+      .filter(set => !set.id || !progressState.skippedSetIds.includes(set.id))
+      .map(set => ({ exercise, set })));
+  const nextSet = pendingSets[0] ?? null;
   const completionBusy = updatingCompletionSetId !== null;
 
   const completeSets = async (sets: WorkoutSet[]) => {
@@ -176,6 +196,9 @@ export function WorkoutDetails({
         }));
         onExercisesChange(updated);
         onPersistedExercisesChange?.(updated);
+        if (progressState.skippedSetIds.some(id => completedIds.has(id))) {
+          changeProgress({ ...progressState, skippedSetIds: progressState.skippedSetIds.filter(id => !completedIds.has(id)) });
+        }
       }
       setUpdatingCompletionSetId(null);
     }
@@ -196,6 +219,7 @@ export function WorkoutDetails({
       }
 
       onStatusChange('completed');
+      changeProgress({ ...progressState, active: false });
       showAlert('Workout completed!', { tone: 'success' });
       if (!fullPage) onClose?.();
     } finally {
@@ -250,48 +274,25 @@ export function WorkoutDetails({
 
   return (
     <div className={`workout-details${fullPage ? ' workout-details--full-page' : ''}`}>
-      <section className="workout-details__next-set" aria-labelledby="next-set-title">
-        {nextSet ? <>
-          <div className="workout-details__next-set-row" aria-live="polite">
-            <div className="workout-details__next-set-info">
-              <h2 id="next-set-title"><strong>Next Set:</strong> {nextSet.exercise.exercise?.name ?? 'Unknown'} (Set {nextSet.set.set_number})</h2>
-            </div>
-            <div className="workout-details__next-set-metrics">
-              {(nextSet.exercise.exercise?.exercise_type === 'cardio' ? [
-                { value: Math.round((nextSet.set.duration_seconds ?? 0) / 60), label: 'MIN' },
-                { value: nextSet.set.distance_value ?? 0, label: `DIST (${(nextSet.set.distance_unit ?? nextSet.exercise.exercise?.default_distance_unit ?? fallbackDistanceUnit).toUpperCase()})` },
-              ] : [
-                { value: nextSet.set.reps ?? 0, label: 'REPS' },
-                { value: nextSet.set.weight ?? 0, label: weightUnitLabel },
-              ]).map(metric => <span className="metric-field" key={metric.label}>
-                <span className="workout-details__next-set-value">{metric.value}</span>
-                <span className="metric-field__label">{metric.label}</span>
-              </span>)}
-            </div>
-          <div className="workout-details__next-set-actions">
-            <WorkoutButton label={completionBusy ? 'Completing...' : 'Complete Set'}
-              icon={<CheckCircle2 size={18} />} disabled={completionBusy || authLoading || !userId || !nextSet.set.id}
-              onClick={() => completeSets([nextSet.set])} />
-            <button type="button" className="workout-details__text-button"
-              disabled={completionBusy || pendingSets.length < 2}
-              onClick={() => setSkippedSetKeys(previous =>
-                previous.includes(nextSet.key) ? [nextSet.key] : [...previous, nextSet.key])}>Skip Set</button>
-            <button type="button" className="workout-details__text-button"
-              disabled={completionBusy || authLoading || !userId || pendingSets.some(item => !item.set.id)}
-              onClick={() => completeSets(pendingSets.map(item => item.set))}>Mark All Complete</button>
-          </div>
-          </div>
-        </> : <><h2 id="next-set-title">Next Set</h2><p role="status">{exercises.some(exercise => exercise.workout_sets.length > 0)
-          ? 'All sets complete!' : 'No sets in this workout yet.'}</p>
-          {status !== 'completed' && exercises.some(exercise => exercise.workout_sets.length > 0) && (
-            <div className="workout-details__next-set-actions">
-              <WorkoutButton label={isCompleting ? 'Completing...' : 'Complete Workout'}
-                icon={<CheckCircle2 size={18} />} variant="secondary" intent="positive"
-                onClick={completeWorkout} disabled={isSaving || isCompleting || authLoading || !userId} />
-            </div>
-          )}
-        </>}
-      </section>
+      <WorkoutProgressBanner
+        exercises={exercises}
+        active={progressState.active}
+        completed={status === 'completed'}
+        current={nextSet}
+        skippedSetIds={progressState.skippedSetIds}
+        weightUnit={weightUnitLabel}
+        busy={Boolean(isSaving || isCompleting || completionBusy || addingSetId || removingSetId || authLoading || !userId)}
+        onStart={() => changeProgress({ ...progressState, active: true })}
+        onSkipSet={() => {
+          if (nextSet?.set.id) changeProgress({ ...progressState, skippedSetIds: [...progressState.skippedSetIds, nextSet.set.id] });
+        }}
+        onSetComplete={() => { if (nextSet) void completeSets([nextSet.set]); }}
+        onMarkAllComplete={() => {
+          if (!nextSet) return;
+          void completeSets(nextSet.exercise.workout_sets.filter(set => !set.completed && (!set.id || !progressState.skippedSetIds.includes(set.id))));
+        }}
+        onFinish={() => { void completeWorkout(); }}
+      />
       <header className="workout-details__header">
       <label className="workout-details__date">
         <span>Date</span>
@@ -304,7 +305,7 @@ export function WorkoutDetails({
 
       <div className="workout-details__status">
         <span>Status</span>
-        <strong>{status ?? 'completed'}</strong>
+        <strong>{progressState.active && status !== 'completed' ? 'in progress' : status ?? 'completed'}</strong>
       </div>
       </header>
 
@@ -313,6 +314,16 @@ export function WorkoutDetails({
           <h2 className="workout-details__section-title">
             <Dumbbell aria-hidden="true" size={24} /> Exercises
           </h2>
+          <div className="workout-details__save">
+            <WorkoutButton
+              label={isSaving ? 'Saving...' : 'Save Changes'}
+              icon={<Save size={18} />}
+              variant="primary"
+              onClick={() => { void onSave(); }}
+              disabled={isSaving || isCompleting}
+              data-testid="save-workout"
+            />
+          </div>
         </header>
 
       {exercises.map(we => {
@@ -377,7 +388,7 @@ export function WorkoutDetails({
 							.map(set => (
 								<li
 								  key={set.id ?? `${we.id}-${set.set_number}`}
-								  className={set.completed ? 'exercise-set-row exercise-set-row--completed' : 'exercise-set-row'}
+								  className={set.completed ? 'exercise-set-row exercise-set-row--completed' : progressState.skippedSetIds.includes(set.id ?? '') ? 'exercise-set-row exercise-set-row--skipped' : 'exercise-set-row'}
 								>
 								<button
 								  type="button"
@@ -414,11 +425,21 @@ export function WorkoutDetails({
 								      );
 								    onExercisesChange(updatedExercises);
 								    onPersistedExercisesChange?.(updatedExercises);
+								    if (completed && progressState.skippedSetIds.includes(set.id)) {
+								      changeProgress({ ...progressState, skippedSetIds: progressState.skippedSetIds.filter(id => id !== set.id) });
+								    }
 								    setUpdatingCompletionSetId(null);
 								  }}
 								>
 								  {set.completed ? '✓' : ''}
 								</button>
+								{set.id && progressState.skippedSetIds.includes(set.id) && !set.completed && (
+								  <button type="button" className="exercise-set-restore" disabled={completionBusy}
+								    aria-label={`Restore ${isCardio ? 'segment' : 'set'} ${set.set_number}`}
+								    onClick={() => changeProgress({ ...progressState, skippedSetIds: progressState.skippedSetIds.filter(id => id !== set.id) })}>
+								    Skipped · Restore
+								  </button>
+								)}
 				{isCardio ? <>
 				{tracksLaps && <span>Segment {set.set_number}:</span>}
 				<label className="metric-field">
@@ -545,17 +566,6 @@ export function WorkoutDetails({
 	        );
 	      })}
 
-	      <div className="workout-details__save">
-	      <WorkoutButton
-	        label={isSaving ? 'Saving...' : 'Save Changes'}
-	        icon={<Save size={18} />}
-	        variant="primary"
-	        onClick={() => { void onSave(); }}
-	        disabled={isSaving || isCompleting}
-	        data-testid="save-workout"
-	      />
-	      </div>
-
 				{statusMessage && (
         <p style={{ marginTop: '0.5rem', color: 'inherit' }}>
           {statusMessage}
@@ -634,19 +644,6 @@ export function WorkoutDetails({
         </div>
 
 	      <div className="workout-details__actions">
-	        {status !== 'completed' && (
-	          <>
-						<WorkoutButton
-						  label={isCompleting ? 'Completing...' : 'Mark Completed'}
-						  icon={<CheckCircle2 size={18} />}
-						  variant="secondary"
-						  intent="positive"
-						  onClick={completeWorkout}
-						  disabled={isSaving || isCompleting}
-						/>
-          </>
-        )}
-
 				{status !== 'scheduled' && (
 					<>
 					<WorkoutButton
@@ -669,6 +666,7 @@ export function WorkoutDetails({
 
 							// ✅ Update UI immediately
 							onStatusChange('scheduled');
+							changeProgress({ active: false, skippedSetIds: [] });
 							onClose?.();
 						}}
 					/>
