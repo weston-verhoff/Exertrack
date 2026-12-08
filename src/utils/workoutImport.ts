@@ -1,6 +1,6 @@
 import { BuilderExerciseConfig } from '../types/workoutBuilder';
 
-export interface ImportedWorkout { id: string; date: string; exercises: BuilderExerciseConfig[] }
+export interface ImportedWorkout { id: string; date: string; notes?: string; exercises: BuilderExerciseConfig[] }
 export const IMPORT_MAX_BYTES = 1024 * 1024;
 export function parseWorkoutText(text: string): ImportedWorkout[] {
   if (text.length > IMPORT_MAX_BYTES) throw new Error('File is too large.');
@@ -11,10 +11,30 @@ export function parseWorkoutText(text: string): ImportedWorkout[] {
   const workouts: ImportedWorkout[] = [];
   let workout: ImportedWorkout | undefined;
   let exercise: BuilderExerciseConfig | undefined;
+  let inNotes = false;
+  let noteLines: string[] = [];
   const fail = (line: number): never => { throw new Error(`Invalid export format at line ${line + 1}.`); };
-  text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, line) => {
+  const inputLines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  inputLines.forEach((raw, line) => {
     const value = raw.trim();
+    if (inNotes) {
+      if (value === 'End Notes') {
+        workout!.notes = noteLines.join('\n');
+        noteLines = [];
+        inNotes = false;
+        return;
+      }
+      if (!raw.startsWith('| ')) fail(line);
+      noteLines.push(raw.slice(2));
+      return;
+    }
     if (!value) return;
+    if (value === 'Notes:' && inputLines[line + 1]?.startsWith('| ')) {
+      if (!workout || exercise || workout.notes !== undefined) fail(line);
+      inNotes = true;
+      noteLines = [];
+      return;
+    }
     const header = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \((\d{1,2})\/(\d{1,2})\/(\d{2})\)(?: \((Scheduled|Completed|Skipped)\))?$/i.exec(value);
     if (header) {
       const year = 2000 + Number(header[4]), month = Number(header[2]), day = Number(header[3]);
@@ -61,6 +81,7 @@ export function parseWorkoutText(text: string): ImportedWorkout[] {
     workout!.exercises.push(exercise);
     if (workout!.exercises.length > 100) fail(line);
   });
+  if (inNotes) throw new Error('Unfinished notes block.');
   if (!workouts.length || workouts.some(w => !w.exercises.length || w.exercises.some(e => !e.sets.length))) throw new Error('Each workout must have exercises and sets.');
   return workouts;
 }

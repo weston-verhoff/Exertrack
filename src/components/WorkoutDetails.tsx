@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import '../styles/metric-fields.css';
 import { WorkoutButton } from './WorkoutButton';
 import { WorkoutProgressBanner } from './WorkoutProgressBanner';
+import { WorkoutNotesEditor } from './WorkoutNotesEditor';
 import { supabase } from '../supabase/client'
 import { WorkoutExercise, WorkoutSet } from '../types/workout';
 import { useAuth } from '../context/AuthContext';
@@ -35,8 +36,10 @@ interface Props {
   workoutId: string;
   date: string;
   status?: string;
+  notes?: string | null;
   exercises: WorkoutExercise[];
   onDateChange: (date: string) => void;
+  onNotesChange?: (notes: string) => void;
   onSave: (options?: WorkoutSaveOptions) => Promise<boolean>;
   isSaving?: boolean;
   statusMessage?: string | null;
@@ -101,8 +104,10 @@ export function WorkoutDetails({
   workoutId,
   date,
   status,
+  notes,
   exercises,
   onDateChange,
+  onNotesChange,
   onSave,
   isSaving,
   statusMessage,
@@ -588,6 +593,15 @@ export function WorkoutDetails({
           {duplicateError}
         </p>
       )}
+
+      <section className="workout-details__section workout-details__section--notes">
+        <header className="workout-details__section-header">
+          <h2 className="workout-details__section-title">
+            <Pencil aria-hidden="true" size={24} /> Workout Notes
+          </h2>
+        </header>
+        <WorkoutNotesEditor value={notes} onChange={onNotesChange} disabled={isSaving} />
+      </section>
 
         <div className="workout-details__summaries">
         {strengthExercises.length > 0 && (

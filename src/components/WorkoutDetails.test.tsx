@@ -129,6 +129,36 @@ describe('WorkoutDetails layout', () => {
     );
   });
 
+  it('shows the workout note editor between exercises and training summaries', () => {
+    const onSave = jest.fn().mockResolvedValue(true);
+    render(
+      <WorkoutDetails
+        workoutId="workout-1"
+        date="2026-09-19"
+        status="scheduled"
+        notes="Felt strong today"
+        exercises={[strengthExercise]}
+        onDateChange={jest.fn()}
+        onNotesChange={jest.fn()}
+        onSave={onSave}
+        onStatusChange={jest.fn()}
+        onExercisesChange={jest.fn()}
+        onDelete={jest.fn()}
+      />
+    );
+
+    const exercises = screen.getByRole('heading', { name: 'Exercises' });
+    const notes = screen.getByRole('heading', { name: 'Workout Notes' });
+    const muscleSets = screen.getByRole('heading', { name: 'Sets by Muscle Group' });
+    expect(exercises.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(notes.compareDocumentPosition(muscleSets)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const editor = screen.getByRole('textbox', { name: 'Notes about this workout' });
+    expect(editor).toHaveTextContent('Felt strong today');
+    const toolbar = screen.getByRole('toolbar', { name: 'Workout note formatting' });
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(4);
+  });
+
   it('uses spinner-free text fields with a decimal keyboard hint', () => {
     const { container } = renderDetails(strengthExercise);
     const inputs = container.querySelectorAll('.workout-details__numeric-input');
@@ -411,6 +441,20 @@ describe('WorkoutDetails progress banner', () => {
       onStatusChange={jest.fn()} onExercisesChange={setExercises} onDelete={jest.fn()} />;
   }
 
+  it('shows a centered completion message after the workout is finished', () => {
+    render(<WorkoutDetails workoutId="workout-1" date="2026-09-19" status="completed"
+      exercises={[strengthExercise]} onDateChange={jest.fn()}
+      onSave={jest.fn().mockResolvedValue(true)} onStatusChange={jest.fn()}
+      onExercisesChange={jest.fn()} onDelete={jest.fn()} />);
+    const banner = screen.getByRole('region', { name: 'Workout progress' });
+    const completion = within(banner).getByRole('status');
+    expect(completion).toHaveClass('workout-progress__completed');
+    expect(completion.querySelector('.workout-progress__completed-icon svg')).toBeInTheDocument();
+    expect(completion).toHaveTextContent('Great Job!Workout complete');
+    expect(within(banner).queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    expect(within(banner).queryByText('This workout:')).not.toBeInTheDocument();
+  });
+
   it('shows the set number beside the exercise with filled and empty set dots', () => {
     window.localStorage.setItem('workout-progress:user-1:workout-1', JSON.stringify({ active: true, skippedSetIds: ['set-3'] }));
     const exercise = {
@@ -436,7 +480,9 @@ describe('WorkoutDetails progress banner', () => {
 
   it('shows the next set after Start and offers Finish Workout after completion', async () => {
     render(<StatefulDetails initial={[strengthExercise]} />);
-    expect(screen.getByText('This workout:')).toBeInTheDocument();
+    const preview = screen.getByRole('region', { name: 'Workout progress' });
+    expect(within(preview).queryByText('This workout:')).not.toBeInTheDocument();
+    expect(within(preview).getByText('Bench Press')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     const banner = screen.getByRole('region', { name: 'Workout progress' });
     expect(within(banner).getByText('Bench Press')).toBeInTheDocument();

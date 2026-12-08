@@ -46,6 +46,7 @@ const WORKOUT_SELECT_FIELDS = `
   id,
   date,
   status,
+  notes,
   workout_exercises (
     id,
     order,
@@ -75,6 +76,7 @@ const WORKOUT_SELECT_FIELDS_WITH_TEMPLATE = `
   id,
   date,
   status,
+  notes,
   template:template_id(name),
   workout_exercises (
     id,
@@ -104,6 +106,7 @@ const WORKOUT_SELECT_FIELDS_WITH_TEMPLATE = `
 const WORKOUT_DETAIL_FIELDS = `
   id,
   date,
+  notes,
   template:template_id(name),
   workout_exercises (
     id,
@@ -441,6 +444,7 @@ export async function saveWorkout({
   workoutId,
   date,
   status,
+  notes,
   exercises,
   userId,
   onlyExistingSets = false,
@@ -448,17 +452,19 @@ export async function saveWorkout({
   workoutId: string;
   date?: string;
   status?: string;
+  notes?: string | null;
   exercises: WorkoutExercise[];
   userId: string;
   onlyExistingSets?: boolean;
 }): Promise<ServiceResult<null>> {
   try {
-    if (date || status) {
+    if (date || status || notes !== undefined) {
       const { error } = await supabase
         .from('workouts')
         .update({
           ...(date ? { date } : {}),
           ...(status ? { status } : {}),
+          ...(notes !== undefined ? { notes } : {}),
         })
         .eq('id', workoutId)
         .eq('user_id', userId);
@@ -1045,10 +1051,12 @@ export async function fetchWorkoutBuilderExercises(
 export async function createWorkoutFromBuilder({
   userId,
   date,
+  notes,
   exercises,
 }: {
   userId: string;
   date: string;
+  notes?: string | null;
   exercises: BuilderExerciseConfig[];
 }): Promise<ServiceResult<{ id: string }>> {
   let createdWorkoutId: string | undefined;
@@ -1057,7 +1065,7 @@ export async function createWorkoutFromBuilder({
 
     const { data: workoutData, error: workoutError } = await supabase
       .from('workouts')
-      .insert([{ date, status: 'scheduled', user_id: userId }])
+      .insert([{ date, status: 'scheduled', user_id: userId, ...(notes !== undefined ? { notes } : {}) }])
       .select()
       .single();
 

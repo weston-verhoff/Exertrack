@@ -16,6 +16,7 @@ const EXPORT_WORKOUT_SELECT_FIELDS = `
   id,
   date,
   status,
+  notes,
   template:template_id(name),
   workout_exercises (
     id,

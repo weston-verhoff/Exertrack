@@ -65,6 +65,7 @@ export default function WorkoutRecap() {
 	    const { error } = await saveWorkout({
 	      workoutId: workout.id,
         date: workout.date,
+	      notes: workout.notes ?? '',
 	      exercises: editedExercises,
 	      userId,
         onlyExistingSets: true,
@@ -121,11 +122,15 @@ return (
 fullPage
 workoutId={workout.id}
 date={workout.date}
+notes={workout.notes}
 status={workout.status}
 exercises={editedExercises}
 isSaving={saving}
 onDateChange={date =>
 	setWorkout(prev => prev ? { ...prev, date } : prev)
+}
+onNotesChange={notes =>
+  setWorkout(prev => prev ? { ...prev, notes } : prev)
 }
 onSave={saveUpdates}
 	onStatusChange={status =>

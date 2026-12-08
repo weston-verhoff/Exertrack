@@ -17,7 +17,7 @@ export async function resolveImportedExercises(workouts: ImportedWorkout[], user
 // Return successful previews individually so a retry never resaves them.
 export async function saveImportedWorkout(workout: ImportedWorkout, userId: string): Promise<Workout> {
   if (workout.exercises.some(exercise => !exercise.exercise_id)) throw new Error('Resolve unknown or ambiguous exercise names before saving.');
-  const result = await createWorkoutFromBuilder({ userId, date: workout.date, exercises: workout.exercises });
+  const result = await createWorkoutFromBuilder({ userId, date: workout.date, notes: workout.notes, exercises: workout.exercises });
   if (result.error || !result.data) throw new Error(result.error ?? 'Could not save workout.');
   // Saving already succeeded: a failed refresh must not turn into a duplicate on retry.
   try {
@@ -25,7 +25,7 @@ export async function saveImportedWorkout(workout: ImportedWorkout, userId: stri
     if (refreshed.data) return refreshed.data;
   } catch { /* Keep the saved schedule visible until the next page refresh. */ }
   return {
-    id: result.data.id, date: workout.date, status: 'scheduled',
+    id: result.data.id, date: workout.date, notes: workout.notes, status: 'scheduled',
     workout_exercises: workout.exercises.map(exercise => ({
       id: exercise.id, exercise_id: exercise.exercise_id, order: exercise.order,
       exercise: { id: exercise.exercise_id, name: exercise.name, exercise_type: exercise.exercise_type, target_muscle: exercise.target_muscle ?? '' },

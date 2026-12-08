@@ -33,6 +33,7 @@ export function WorkoutDetailsDrawer({
 }: Props) {
   const { userId } = useAuth();
   const [editedDate, setEditedDate] = useState(workout.date);
+  const [editedNotes, setEditedNotes] = useState(workout.notes ?? '');
   const [localStatus, setLocalStatus] = useState(workout.status);
   const [editedExercises, setEditedExercises] = useState(() => cloneExercises(workout));
   const [isSaving, setIsSaving] = useState(false);
@@ -43,8 +44,13 @@ export function WorkoutDetailsDrawer({
     setEditedExercises(cloneExercises(workout));
   }, [workout, isOpen]);
 
+  useEffect(() => {
+    setEditedNotes(workout.notes ?? '');
+  }, [workout.id, workout.notes, isOpen]);
+
   const resetAndClose = () => {
     setEditedDate(workout.date);
+    setEditedNotes(workout.notes ?? '');
     setLocalStatus(workout.status);
     setEditedExercises(cloneExercises(workout));
     onClose();
@@ -55,10 +61,12 @@ export function WorkoutDetailsDrawer({
       <WorkoutDetails
         workoutId={workout.id}
         date={editedDate}
+        notes={editedNotes}
         status={localStatus}
         exercises={editedExercises}
         onClose={resetAndClose}
         onDateChange={setEditedDate}
+        onNotesChange={setEditedNotes}
         onStatusChange={status => {
           setLocalStatus(status);
           onStatusChange(workout.id, status);
@@ -82,6 +90,7 @@ export function WorkoutDetailsDrawer({
             const { error } = await saveWorkout({
               workoutId: workout.id,
               date: editedDate,
+              notes: editedNotes,
               status: localStatus,
               exercises: editedExercises,
               userId,
@@ -91,6 +100,7 @@ export function WorkoutDetailsDrawer({
             onWorkoutUpdated({
               ...workout,
               date: editedDate,
+              notes: editedNotes,
               status: localStatus,
               workout_exercises: editedExercises,
             });

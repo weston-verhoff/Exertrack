@@ -47,5 +47,6 @@ export interface Workout {
   id: string;
   date: string;
   status?: string;
+  notes?: string | null;
   workout_exercises: WorkoutExercise[];
 }

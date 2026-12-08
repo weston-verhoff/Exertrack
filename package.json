@@ -10,6 +10,10 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^13.5.0",
+    "@tiptap/core": "3.30.3",
+    "@tiptap/pm": "3.30.3",
+    "@tiptap/react": "3.30.3",
+    "@tiptap/starter-kit": "3.30.3",
     "@types/jest": "^27.5.2",
     "@types/node": "^16.18.126",
     "chart.js": "^4.5.0",
@@ -38,6 +42,13 @@
       "react-app",
       "react-app/jest"
     ]
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^@tiptap/core/jsx-runtime$": "<rootDir>/node_modules/@tiptap/core/dist/jsx-runtime/jsx-runtime.cjs",
+      "^@tiptap/core/jsx-dev-runtime$": "<rootDir>/node_modules/@tiptap/core/dist/jsx-dev-runtime/jsx-dev-runtime.cjs",
+      "^@tiptap/pm/(.*)$": "<rootDir>/node_modules/@tiptap/pm/dist/$1/index.cjs"
+    }
   },
   "browserslist": {
     "production": [

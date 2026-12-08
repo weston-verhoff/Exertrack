@@ -59,7 +59,13 @@ export function WorkoutProgressBanner({
 
   return (
     <section className={`workout-progress${active && !completed ? ' workout-progress--active' : ''}`} aria-label="Workout progress">
-      {active && !completed ? (
+      {completed ? (
+        <div className="workout-progress__completed" role="status">
+          <span className="workout-progress__completed-icon"><Check aria-hidden="true" size={34} /></span>
+          <strong>Great Job!</strong>
+          <span>Workout complete</span>
+        </div>
+      ) : active ? (
         <>
           <div className="workout-progress__bar" role="progressbar" aria-label="Workout complete" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
             <span style={{ width: `${percent}%` }} />
@@ -108,7 +114,6 @@ export function WorkoutProgressBanner({
       ) : (
         <div className="workout-progress__body">
           <div className="workout-progress__main">
-            <h2 className="workout-progress__title">This workout:</h2>
             <ul className="workout-progress__preview">
               {ordered.slice(0, 3).map((exercise) => {
                 const firstSet = [...exercise.workout_sets].sort((a, b) => a.set_number - b.set_number)[0];
@@ -123,13 +128,9 @@ export function WorkoutProgressBanner({
             {ordered.length === 0 && <p className="workout-progress__empty">No exercises added yet.</p>}
           </div>
           <div className="workout-progress__side">
-            {completed ? (
-              <div className="workout-progress__finished"><Check aria-hidden="true" size={30} /><span>Workout complete</span></div>
-            ) : (
-              <button className="workout-progress__primary" type="button" onClick={onStart} disabled={busy || sets.length === 0}>
-                <Dumbbell aria-hidden="true" size={30} /><span>Start</span>
-              </button>
-            )}
+            <button className="workout-progress__primary" type="button" onClick={onStart} disabled={busy || sets.length === 0}>
+              <Dumbbell aria-hidden="true" size={30} /><span>Start</span>
+            </button>
           </div>
         </div>
       )}

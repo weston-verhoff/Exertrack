@@ -1,6 +1,7 @@
 import { ExportWorkout } from '../services/workoutExportService';
 import { WorkoutSet } from '../types/workout';
 import { formatDuration, paceSecondsPerUnit, speedPerHour } from './cardio';
+import { workoutNotesToText } from './workoutNotes';
 
 export type WorkoutExportScope = 'all' | 'past' | 'this-week' | '2-weeks' | 'planned' | 'custom-range' | 'selected';
 
@@ -53,6 +54,13 @@ export const formatWorkoutsAsText = (workouts: ExportWorkout[]) =>
       const lines = [
         `${formatWorkoutDate(workout.date)}${status ? ` (${status})` : ''}`,
       ];
+
+      const noteText = workoutNotesToText(workout.notes);
+      if (noteText.trim()) {
+        lines.push('Notes:');
+        noteText.split('\n').forEach(line => lines.push(`| ${line}`));
+        lines.push('End Notes');
+      }
 
       workout.workout_exercises.forEach(workoutExercise => {
         lines.push(workoutExercise.exercise?.name ?? 'Unknown Exercise');
