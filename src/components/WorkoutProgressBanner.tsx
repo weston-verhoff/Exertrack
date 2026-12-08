@@ -28,9 +28,16 @@ function setMetrics(exercise: WorkoutExercise, set: WorkoutSet, weightUnit: stri
     ];
   }
   return [
-    { value: set.reps ?? 0, label: 'reps' },
+    { value: set.reps ?? 0, label: 'REPS' },
     { value: set.weight ?? 0, label: weightUnit },
   ];
+}
+
+function dotState(set: WorkoutSet, current: WorkoutSet, skippedSetIds: string[]) {
+  if (set.completed) return 'complete';
+  if (set.set_number === current.set_number) return 'active';
+  if (set.id && skippedSetIds.includes(set.id)) return 'skipped';
+  return 'future';
 }
 
 export function WorkoutProgressBanner({
@@ -42,6 +49,13 @@ export function WorkoutProgressBanner({
   const handledCount = ordered.reduce((count, exercise) => count + exercise.workout_sets.filter((set) => set.completed || (set.id && skippedSetIds.includes(set.id))).length, 0);
   const allComplete = handledCount === sets.length;
   const percent = sets.length ? Math.round((handledCount / sets.length) * 100) : 0;
+  const currentExerciseName = current?.exercise.exercise?.name ?? 'Unknown exercise';
+  const currentExerciseSets = current
+    ? [...current.exercise.workout_sets].sort((a, b) => a.set_number - b.set_number)
+    : [];
+  const dotDescription = currentExerciseSets
+    .map((set) => `Set ${set.set_number} ${dotState(set, current!.set, skippedSetIds)}`)
+    .join(', ');
 
   return (
     <section className={`workout-progress${active && !completed ? ' workout-progress--active' : ''}`} aria-label="Workout progress">
@@ -52,9 +66,22 @@ export function WorkoutProgressBanner({
           </div>
           <div className="workout-progress__body">
             <div className="workout-progress__main">
-              <div className="workout-progress__next">
-                <span className="workout-progress__eyebrow">{allComplete ? 'All sets handled' : 'Next:'}</span>
-                {!allComplete && <strong>{current?.exercise.exercise?.name ?? 'No sets remaining'}</strong>}
+              <div className="workout-progress__next" aria-live="polite">
+                {allComplete ? <strong>All sets handled</strong> : current ? (
+                  <>
+                    <strong className="workout-progress__exercise-name" title={currentExerciseName}>{currentExerciseName}</strong>
+                    <span className="workout-progress__set-number">Set {current.set.set_number}</span>
+                    <span className="workout-progress__set-dots" role="img" aria-label={`${currentExerciseName}: ${dotDescription}`}>
+                      {currentExerciseSets.map((set) => (
+                        <span
+                          key={set.id ?? set.set_number}
+                          aria-hidden="true"
+                          className={`workout-progress__set-dot${set.completed ? ' workout-progress__set-dot--filled' : ''}${!set.completed && set.set_number === current.set.set_number ? ' workout-progress__set-dot--active' : ''}`}
+                        />
+                      ))}
+                    </span>
+                  </>
+                ) : <strong>No sets remaining</strong>}
               </div>
               {current && !allComplete && (
                 <>
@@ -65,7 +92,6 @@ export function WorkoutProgressBanner({
                       </div>
                     ))}
                   </div>
-                  <p className="workout-progress__set-number">Set {current.set.set_number}</p>
                 </>
               )}
               <div className="workout-progress__links">

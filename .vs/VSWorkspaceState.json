@@ -2,8 +2,10 @@
   "ExpandedNodes": [
     "",
     "\\src",
+    "\\src\\components",
     "\\src\\themes",
     "\\src\\utils"
   ],
+  "SelectedNode": "\\src\\components\\WorkoutProgressBanner.tsx",
   "PreviewInSolutionExplorer": false
 }

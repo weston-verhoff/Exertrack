@@ -411,6 +411,29 @@ describe('WorkoutDetails progress banner', () => {
       onStatusChange={jest.fn()} onExercisesChange={setExercises} onDelete={jest.fn()} />;
   }
 
+  it('shows the set number beside the exercise with filled and empty set dots', () => {
+    window.localStorage.setItem('workout-progress:user-1:workout-1', JSON.stringify({ active: true, skippedSetIds: ['set-3'] }));
+    const exercise = {
+      ...strengthExercise,
+      exercise: { ...strengthExercise.exercise!, name: 'A very long exercise name that should truncate in the banner' },
+      workout_sets: [
+        { ...strengthExercise.workout_sets[0], id: 'set-1', completed: true },
+        { ...strengthExercise.workout_sets[0], id: 'set-2', set_number: 2, completed: false },
+        { ...strengthExercise.workout_sets[0], id: 'set-3', set_number: 3, completed: false },
+        { ...strengthExercise.workout_sets[0], id: 'set-4', set_number: 4, completed: false },
+      ],
+    };
+    render(<StatefulDetails initial={[exercise]} />);
+    const banner = screen.getByRole('region', { name: 'Workout progress' });
+    const line = banner.querySelector('.workout-progress__next');
+    expect(line?.querySelector('.workout-progress__exercise-name')).toHaveAttribute('title', exercise.exercise.name);
+    expect(line).toHaveTextContent(`${exercise.exercise.name}Set 2`);
+    expect(within(banner).queryByText('Next:')).not.toBeInTheDocument();
+    const dots = within(banner).getByRole('img', { name: `${exercise.exercise.name}: Set 1 complete, Set 2 active, Set 3 skipped, Set 4 future` });
+    expect(Array.from(dots.children).map((dot) => dot.classList.contains('workout-progress__set-dot--filled'))).toEqual([true, false, false, false]);
+    expect(dots.children[1]).toHaveClass('workout-progress__set-dot--active');
+  });
+
   it('shows the next set after Start and offers Finish Workout after completion', async () => {
     render(<StatefulDetails initial={[strengthExercise]} />);
     expect(screen.getByText('This workout:')).toBeInTheDocument();
