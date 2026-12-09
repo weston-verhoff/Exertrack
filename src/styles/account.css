@@ -11,7 +11,7 @@
 .account-hero h1 {
   margin: 0 0 1.75rem;
   font-family: var(--font-headline);
-  font-size: clamp(2rem, 5vw, 3rem);
+  font-size: clamp(2.2rem, 5.5vw, 3.3rem);
 }
 
 .account-stat-grid {
@@ -108,7 +108,7 @@
 .account-section h2 {
   margin: 0 0 1rem;
   font-family: var(--font-headline);
-  font-size: 1.8rem;
+  font-size: 2rem;
 }
 
 .account-section__intro {
@@ -261,7 +261,7 @@
 .weight-drawer__header h2 {
   margin: 0;
   font-family: var(--font-headline);
-  font-size: 1.8rem;
+  font-size: 2rem;
 }
 
 .weight-drawer__header p {
@@ -412,7 +412,7 @@
 .exercise-editor--drawer .exercise-editor__header h2 {
   margin: 0;
   font-family: var(--font-headline);
-  font-size: 1.8rem;
+  font-size: 2rem;
 }
 
 .exercise-editor--drawer .exercise-editor__header p {

@@ -178,9 +178,19 @@ select{
 }
 
 /* === TYPOGRAPHY === */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+}
+h1 { font-size: 2.2em; }
+h2 { font-size: 1.65em; }
+h3 { font-size: 1.3em; }
+h4 { font-size: 1.1em; }
+h5 { font-size: 0.9em; }
+h6 { font-size: 0.75em; }
+
 .headline {
   font-family: var(--font-headline);
-  font-size: 2rem;
+  font-size: 2.2rem;
   margin-bottom: 1rem;
 	margin-top:0px;
 }
@@ -381,12 +391,17 @@ input.exerciseSearch{
 	gap:1rem;
 }
 .future-workouts {
-	background-color: var(--color-accent-secondary-subtle);
-	background-image: var(--image-surface-accent);
-	background-size:cover;
+	background-color: var(--color-surface-raised);
+	background-image:
+		radial-gradient(circle, color-mix(in srgb, var(--color-on-surface) 8%, transparent) 0.75px, transparent 1px),
+		var(--image-surface-accent);
+	background-position: 0 0, center;
+	background-repeat: repeat, no-repeat;
+	background-size: 12px 12px, cover;
 	margin: 1rem var(--global-header-content-gap) 0;
 	padding: 2rem;
 	max-width: calc(100% - (2 * var(--global-header-content-gap)));
+	border: 1px solid var(--color-border-default);
 	border-radius: 1rem;
 }
 .drag-future-workouts {
@@ -466,7 +481,7 @@ input.exerciseSearch{
 }
 .past-workout-container h2{
 	text-align: center;
-	font-size: 2rem;
+	font-size: 2.2rem;
 }
 .completed-workouts-heading {
 	color: var(--color-on-canvas);

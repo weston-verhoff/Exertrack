@@ -30,7 +30,7 @@
 
 .plan-title h1 {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: 2.4rem;
   font-family: var(--font-headline);
   color: var(--_context-content);
 }
@@ -280,7 +280,7 @@
 
 .custom-drawer__header h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.65rem;
   font-family: var(--font-headline);
 }
 

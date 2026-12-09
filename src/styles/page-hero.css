@@ -7,10 +7,12 @@
 
   margin-inline: var(--global-header-content-gap);
   background-color: var(--color-surface-artwork, var(--_context-surface));
-  background-image: var(--image-surface-hero);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--_context-content) 8%, transparent) 0.75px, transparent 1px),
+    var(--image-surface-hero);
+  background-position: 0 0, center;
+  background-repeat: repeat, no-repeat;
+  background-size: 12px 12px, cover;
   color: var(--_context-content);
   border: 1px solid var(--_context-border);
   border-radius: 1rem;
