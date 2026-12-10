@@ -22,6 +22,7 @@ import {
   BarChart3,
   Brain,
   CalendarCheck,
+  CheckCircle2,
   Copy,
   Dumbbell,
   Minus,
@@ -658,6 +659,16 @@ export function WorkoutDetails({
         </div>
 
 	      <div className="workout-details__actions">
+				{status !== 'completed' && (
+					<WorkoutButton
+						label={isCompleting ? 'Completing...' : 'Finish Workout'}
+						icon={<CheckCircle2 size={18} />}
+						variant="secondary"
+						intent="positive"
+						onClick={() => { void completeWorkout(); }}
+						disabled={isSaving || isCompleting || authLoading || !userId}
+					/>
+				)}
 				{status !== 'scheduled' && (
 					<>
 					<WorkoutButton

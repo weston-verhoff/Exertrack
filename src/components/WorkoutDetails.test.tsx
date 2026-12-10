@@ -195,6 +195,54 @@ describe('WorkoutDetails completion', () => {
     jest.mocked(updateWorkoutStatus).mockResolvedValue({ data: null, error: null });
   });
 
+  it('offers Finish Workout in the drawer actions and completes from there', async () => {
+    const onSave = jest.fn().mockResolvedValue(true);
+    const onStatusChange = jest.fn();
+    const onClose = jest.fn();
+    const { container } = render(
+      <WorkoutDetails
+        workoutId="workout-1"
+        date="2026-09-19"
+        status="scheduled"
+        exercises={[strengthExercise]}
+        onDateChange={jest.fn()}
+        onSave={onSave}
+        onStatusChange={onStatusChange}
+        onExercisesChange={jest.fn()}
+        onDelete={jest.fn()}
+        onClose={onClose}
+      />
+    );
+
+    const actions = container.querySelector('.workout-details__actions') as HTMLElement;
+    fireEvent.click(within(actions).getByRole('button', { name: 'Finish Workout' }));
+
+    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('completed'));
+    expect(onSave).toHaveBeenCalledWith({ announceSuccess: false });
+    expect(updateWorkoutStatus).toHaveBeenCalledWith({
+      workoutId: 'workout-1', userId: 'user-1', status: 'completed',
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('hides Finish Workout for completed workouts', () => {
+    render(
+      <WorkoutDetails
+        workoutId="workout-1"
+        date="2026-09-19"
+        status="completed"
+        exercises={[strengthExercise]}
+        onDateChange={jest.fn()}
+        onSave={jest.fn().mockResolvedValue(true)}
+        onStatusChange={jest.fn()}
+        onExercisesChange={jest.fn()}
+        onDelete={jest.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
+  });
+
   it('saves changes before marking the workout completed', async () => {
     const onSave = jest.fn().mockResolvedValue(true);
     const onStatusChange = jest.fn();
@@ -214,7 +262,7 @@ describe('WorkoutDetails completion', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('completed'));
     expect(onSave).toHaveBeenCalledWith({ announceSuccess: false });
@@ -246,7 +294,7 @@ describe('WorkoutDetails completion', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(updateWorkoutStatus).not.toHaveBeenCalled();
@@ -275,7 +323,7 @@ describe('WorkoutDetails completion', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' }));
 
     await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalled());
     expect(onStatusChange).not.toHaveBeenCalled();
@@ -497,11 +545,11 @@ describe('WorkoutDetails progress banner', () => {
     const drawer = render(<StatefulDetails initial={[strengthExercise]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip set' }));
-    expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
     expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
     drawer.unmount();
     render(<StatefulDetails initial={[strengthExercise]} />);
-    expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Restore set 1' }));
     expect(screen.getByRole('button', { name: 'Set Complete' })).toBeInTheDocument();
   });
@@ -573,8 +621,8 @@ test('offers workout completion in the banner after the final set is complete', 
 
 test('does not offer banner completion while sets remain or the workout has no sets', () => {
   const view = renderDetails(strengthExercise, true);
-  expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Workout progress' })).queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
   view.unmount();
   renderDetails({ ...strengthExercise, workout_sets: [] }, true);
-  expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Workout progress' })).queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument();
 });
