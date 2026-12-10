@@ -82,6 +82,29 @@
   margin: auto 1rem 1rem;
 }
 
+.template-card__remove-group {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  border: 1px solid var(--color-border-danger);
+  border-radius: 8px;
+  background: var(--color-interactive-danger-subtle);
+  color: var(--color-on-interactive-danger-subtle);
+  cursor: pointer;
+}
+
+.template-card__remove-group:hover {
+  background: var(--color-interactive-danger-subtle-hover);
+}
+
+.template-card__remove-group:focus-visible {
+  outline: 2px solid var(--color-border-danger);
+  outline-offset: 2px;
+}
+
+.workout-btns > .template-card__remove-group:first-child { flex-grow: 0; }
+
 .template-card__header-actions,
 .template-card__mobile-order-actions {
   display: inline-flex;

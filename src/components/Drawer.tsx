@@ -11,6 +11,7 @@ interface DrawerProps {
   children: ReactNode;
   tone?: ComponentTone;
   theme?: AppTheme;
+  contentClassName?: string;
 }
 
 export function Drawer({
@@ -20,6 +21,7 @@ export function Drawer({
   children,
   tone,
   theme,
+  contentClassName,
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
 
@@ -80,7 +82,7 @@ export function Drawer({
         <button className="drawer-close" onClick={onClose} aria-label="Close drawer">
           <X aria-hidden="true" size={22} />
         </button>
-        <div className="drawer-content color-context--opaque">{children}</div>
+        <div className={`drawer-content color-context--opaque${contentClassName ? ` ${contentClassName}` : ''}`}>{children}</div>
       </aside>
     </div>,
     document.body

@@ -1,6 +1,6 @@
 import { HTMLAttributes, PointerEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, GripVertical, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowUp, FolderMinus, GripVertical, Pencil } from 'lucide-react';
 import { WorkoutButton } from './WorkoutButton';
 import { TemplateTagsEditor } from './TemplateTagsEditor';
 import '../styles/WorkoutCard.css';
@@ -34,6 +34,7 @@ interface Props {
   onRename?: (id: string) => void;
   onArchive?: (id: string) => void;
   onRestore?: (id: string) => void;
+  onRemoveFromGroup?: (id: string) => void;
   onDelete: (id: string) => void;
   tone?: ComponentTone;
   availableTags: TemplateTag[];
@@ -55,6 +56,7 @@ export function TemplateCard({
   onRename,
   onArchive,
   onRestore,
+  onRemoveFromGroup,
   onDelete,
   tone,
   availableTags,
@@ -147,12 +149,18 @@ export function TemplateCard({
       <div className="workout-btns">
         {isArchived ? (
           <>
-            <WorkoutButton
-              label="De-archive"
-              icon=""
-              variant="primary"
-              onClick={() => onRestore?.(template.id)}
-            />
+            {onRemoveFromGroup ? (
+              <button className="template-card__remove-group" type="button" title="Remove from group" aria-label={`Remove ${template.name} from group`} onClick={() => onRemoveFromGroup(template.id)}>
+                <FolderMinus aria-hidden="true" size={20} />
+              </button>
+            ) : (
+              <WorkoutButton
+                label="De-archive"
+                icon=""
+                variant="primary"
+                onClick={() => onRestore?.(template.id)}
+              />
+            )}
             <WorkoutButton
               label="Delete"
               icon=""
@@ -175,7 +183,11 @@ export function TemplateCard({
               variant="secondary"
               onClick={onEdit ?? (() => navigate(`/plan?editTemplate=${template.id}`))}
             />
-            {onArchive && (
+            {onRemoveFromGroup ? (
+              <button className="template-card__remove-group" type="button" title="Remove from group" aria-label={`Remove ${template.name} from group`} onClick={() => onRemoveFromGroup(template.id)}>
+                <FolderMinus aria-hidden="true" size={20} />
+              </button>
+            ) : onArchive && (
               <WorkoutButton
                 label="Archive"
                 icon=""
