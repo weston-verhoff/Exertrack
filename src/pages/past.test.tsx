@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PastWorkouts from './past';
-import { fetchWorkoutOverview, fetchWorkoutsInDateRange } from '../services/workoutService';
+import { fetchWorkoutOverview, fetchWorkoutsInDateRange, moveWorkouts } from '../services/workoutService';
 import { fetchWorkoutExportData } from '../services/workoutExportService';
 import { downloadTextFile } from '../utils/workoutExport';
 
@@ -47,6 +47,7 @@ jest.mock('../services/workoutService', () => ({
   deleteWorkouts: jest.fn(),
   fetchWorkoutOverview: jest.fn(),
   fetchWorkoutsInDateRange: jest.fn(),
+  moveWorkouts: jest.fn(),
 }));
 
 jest.mock('../services/workoutExportService', () => ({
@@ -128,5 +129,33 @@ describe('PastWorkouts export actions', () => {
       tone: 'success',
       replaceKey: 'workout-export',
     });
+  });
+
+  it('uses one replaceable success alert for workout moves', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 8, 25));
+    try {
+      jest.mocked(fetchWorkoutsInDateRange).mockResolvedValue({
+        data: [{ id: 'workout-1', date: '2026-09-25', status: 'scheduled', template: { name: 'Leg day' }, workout_exercises: [] }],
+        error: null,
+      });
+      jest.mocked(moveWorkouts).mockResolvedValue({
+        data: [{ id: 'workout-1', date: '2026-09-26' }],
+        error: null,
+      });
+      render(<PastWorkouts />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Select Leg day on 2026-09-25' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+      fireEvent.change(screen.getByLabelText('New date for first workout'), { target: { value: '2026-09-26' } });
+      await act(async () => {
+        fireEvent.submit(screen.getByLabelText('New date for first workout').closest('form')!);
+      });
+
+      expect(moveWorkouts).toHaveBeenCalledWith([{ id: 'workout-1', date: '2026-09-26' }], 'user-1');
+      expect(mockShowAlert).toHaveBeenCalledWith('Moved 1 workout.', { tone: 'success', replaceKey: 'workout-move' });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

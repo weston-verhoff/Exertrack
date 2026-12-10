@@ -793,6 +793,37 @@ export async function deleteWorkouts(
   return { data: (data ?? []).map(item => item.id as string), error: null };
 }
 
+export async function moveWorkouts(
+  updates: Array<{ id: string; date: string }>,
+  userId: string
+): Promise<ServiceResult<Array<{ id: string; date: string }>>> {
+  if (updates.length === 0) return { data: [], error: null };
+
+  const results = await Promise.all(updates.map(async ({ id, date }) => {
+    try {
+      const { data, error } = await supabase
+        .from('workouts')
+        .update({ date })
+        .eq('user_id', userId)
+        .eq('id', id)
+        .select('id, date');
+      return { id, date, saved: !error && data?.length === 1, error };
+    } catch (error) {
+      return { id, date, saved: false, error };
+    }
+  }));
+  const moved = results.filter(result => result.saved).map(({ id, date }) => ({ id, date }));
+  const failure = results.find(result => !result.saved);
+  return {
+    data: moved,
+    error: failure
+      ? failure.error
+        ? logAndReturnError('Failed to move selected workouts.', failure.error)
+        : 'Some selected workouts could not be moved.'
+      : null,
+  };
+}
+
 export async function fetchWorkoutsInDateRange({
   userId,
   startDate,

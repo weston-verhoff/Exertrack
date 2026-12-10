@@ -53,6 +53,14 @@
 .workout-calendar__selection-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
 .workout-calendar__selection-actions span { margin-right: 0.25rem; color: var(--_context-content-muted); font-size: 0.78rem; font-weight: 700; }
 .workout-calendar__selection-actions button { min-height: 44px; padding: 0.3rem 0.65rem; }
+.workout-calendar__drag-hint { margin: 0.5rem 0 0; color: var(--_context-content-muted); font-size: 0.8rem; text-align: center; }
+
+.workout-calendar__move-form { display: grid; gap: 0.85rem; }
+.workout-calendar__move-form h2 { margin: 0; }
+.workout-calendar__move-form p { margin: 0; color: var(--_context-content-muted); }
+.workout-calendar__move-form label { font-weight: 700; }
+.workout-calendar__move-form input { min-height: 44px; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1px solid var(--_context-border-strong); border-radius: 8px; background: var(--_context-surface-sunken); color: var(--_context-content); font: inherit; }
+.workout-calendar__move-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; margin-top: 0.5rem; }
 
 .workout-calendar__scroll {
   overflow-x: auto;
@@ -89,6 +97,8 @@
 .workout-calendar__day:nth-child(7n) {
   border-right: 0;
 }
+
+.workout-calendar__day--drop-target { outline: 3px solid var(--_context-border-strong); outline-offset: -3px; background: var(--_context-hover); }
 
 .workout-calendar__date-trigger {
   display: inline-flex;
@@ -131,6 +141,12 @@
   gap: 0.35rem;
   margin-top: 0.35rem;
 }
+
+.workout-calendar__event-wrap { display: flex; min-width: 0; align-items: stretch; gap: 0.2rem; }
+.workout-calendar__event { flex: 1; }
+.workout-calendar__drag-handle { position: relative; z-index: 2; display: grid; width: 30px; min-height: 44px; padding: 0; flex: 0 0 auto; place-items: center; border: 1px solid var(--_context-border-strong); border-radius: 6px; background: var(--_context-surface-raised); color: var(--_context-content); cursor: grab; touch-action: none; }
+.workout-calendar__drag-handle--dragging { z-index: 10; cursor: grabbing; box-shadow: 0 6px 18px var(--_context-shadow); }
+.workout-calendar__drag-handle:focus-visible { outline: 2px solid var(--_context-border-strong); outline-offset: 2px; }
 
 .workout-calendar__event {
   position: relative;
@@ -302,6 +318,8 @@
     background: var(--_context-surface-raised);
   }
 
+  .workout-calendar__agenda-item > div { min-width: 0; flex: 1; }
+
   .workout-calendar__agenda-item ul,
   .workout-calendar__agenda-item p {
     margin: 0.35rem 0 0;
@@ -331,6 +349,8 @@
     font-weight: 700;
     cursor: pointer;
   }
+
+  .workout-calendar__agenda-item > .workout-calendar__drag-handle { width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--_context-border-strong); background: var(--_context-surface-raised); color: var(--_context-content); }
 
   .workout-calendar__agenda-item--selected { outline: 2px solid var(--_context-border-strong); }
 }

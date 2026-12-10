@@ -13,6 +13,7 @@ import {
   deleteWorkouts,
   fetchAllCompletedWorkouts,
   fetchWorkoutOverview,
+  moveWorkouts,
 } from '../services/workoutService'
 import { confirmAndDeleteWorkout } from '../utils/workoutActions'
 import { useSystemAlerts } from '../context/SystemAlertContext'
@@ -260,6 +261,33 @@ export default function PastWorkouts() {
     return deletedIds;
   };
 
+  const moveSelectedWorkouts = async (updates: Array<{ id: string; date: string }>) => {
+    if (!userId || updates.length === 0) return [];
+    try {
+      const result = await moveWorkouts(updates, userId);
+      const moved = result.data ?? [];
+      if (moved.length > 0) {
+        const dates = new Map(moved.map(({ id, date }) => [id, date]));
+        setWorkouts(previous => previous.map(workout => {
+          const date = dates.get(workout.id);
+          return date ? { ...workout, date } : workout;
+        }));
+      }
+      if (result.error || moved.length !== updates.length) {
+        showAlert(moved.length > 0
+          ? `Moved ${moved.length} of ${updates.length} workouts. Please retry the remaining selection.`
+          : result.error ?? 'Could not move the selected workouts.', { tone: 'error', replaceKey: 'workout-move' });
+      } else {
+        showAlert(`Moved ${moved.length} ${moved.length === 1 ? 'workout' : 'workouts'}.`, { tone: 'success', replaceKey: 'workout-move' });
+      }
+      return moved;
+    } catch (error) {
+      console.error('Failed to move selected workouts.', error);
+      showAlert('Could not move the selected workouts.', { tone: 'error', replaceKey: 'workout-move' });
+      return [];
+    }
+  };
+
   return (
     <Layout>
 		<div className="past-workouts-page">
@@ -279,6 +307,7 @@ export default function PastWorkouts() {
 				}}
 				onExportSelected={ids => exportWorkouts('selected', { selectedIds: ids }).then(() => undefined)}
 				onDeleteSelected={deleteSelectedWorkouts}
+				onMoveSelected={moveSelectedWorkouts}
 			/>
 			<h2 style={{textAlign:'center'}}>Future Workouts</h2>
 			{loading ? (

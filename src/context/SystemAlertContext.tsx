@@ -132,15 +132,29 @@ export function SystemAlertProvider({ children }: { children: React.ReactNode })
       const expiresAt = Date.now() + (options.duration ?? DEFAULT_DURATION);
 
       setAlerts(current => {
-        const replacement = options.replaceKey
+        const matchingAlert = options.replaceKey
           ? current.find(alert => alert.replaceKey === options.replaceKey)
+          : undefined;
+        if (tone === 'success') {
+          current.forEach(alert => {
+            if (alert.tone !== 'success' || alert.id === matchingAlert?.id) return;
+            const timeout = exitTimeouts.current.get(alert.id);
+            if (timeout !== undefined) window.clearTimeout(timeout);
+            exitTimeouts.current.delete(alert.id);
+          });
+        }
+        const available = tone === 'success'
+          ? current.filter(alert => alert.tone !== 'success' || alert.id === matchingAlert?.id)
+          : current;
+        const replacement = options.replaceKey
+          ? available.find(alert => alert.replaceKey === options.replaceKey)
           : undefined;
 
         if (replacement) {
           const timeout = exitTimeouts.current.get(replacement.id);
           if (timeout !== undefined) window.clearTimeout(timeout);
           exitTimeouts.current.delete(replacement.id);
-          return current.map(alert =>
+          return available.map(alert =>
             alert.id === replacement.id
               ? { ...alert, message, tone, expiresAt, exiting: false }
               : alert
@@ -157,10 +171,18 @@ export function SystemAlertProvider({ children }: { children: React.ReactNode })
           exiting: false,
         };
 
-        if (current.length < MAX_VISIBLE_ALERTS) return [...current, nextAlert];
+        if (available.length < MAX_VISIBLE_ALERTS) return [...available, nextAlert];
 
-        const oldestVisibleAlert = current.find(alert => !alert.exiting);
-        if (!oldestVisibleAlert) return current;
+        if (tone === 'success') {
+          const oldest = available[0];
+          const timeout = exitTimeouts.current.get(oldest.id);
+          if (timeout !== undefined) window.clearTimeout(timeout);
+          exitTimeouts.current.delete(oldest.id);
+          return [...available.slice(1), nextAlert];
+        }
+
+        const oldestVisibleAlert = available.find(alert => !alert.exiting);
+        if (!oldestVisibleAlert) return available;
 
         const timeout = window.setTimeout(() => {
           exitTimeouts.current.delete(oldestVisibleAlert.id);
@@ -173,7 +195,7 @@ export function SystemAlertProvider({ children }: { children: React.ReactNode })
         }, EXIT_DURATION);
         exitTimeouts.current.set(oldestVisibleAlert.id, timeout);
 
-        return current.map(alert =>
+        return available.map(alert =>
           alert.id === oldestVisibleAlert.id ? { ...alert, exiting: true } : alert
         );
       });
