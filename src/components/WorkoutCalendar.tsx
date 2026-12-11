@@ -318,17 +318,19 @@ export function WorkoutCalendar({
         </button>
         <div>
           <h2 id="workout-calendar-title">{monthLabel}</h2>
-          <button
-            type="button"
-            className="workout-calendar__today"
-            onClick={() => {
-              const today = new Date();
-              setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-              setSelectedDate(toDateKey(today));
-            }}
-          >
-            Today
-          </button>
+          {!selectionMode && (
+            <button
+              type="button"
+              className="workout-calendar__today"
+              onClick={() => {
+                const today = new Date();
+                setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                setSelectedDate(toDateKey(today));
+              }}
+            >
+              Today
+            </button>
+          )}
           {!selectionMode ? (
             <button type="button" className="workout-calendar__select" onClick={() => setSelectionMode(true)}>Select</button>
           ) : (
@@ -348,8 +350,6 @@ export function WorkoutCalendar({
           <ChevronRight aria-hidden="true" size={22} />
         </button>
       </div>
-      {selectionMode && <p className="workout-calendar__drag-hint">Drag a workout handle onto a calendar day to move it individually.</p>}
-
       <div className="workout-calendar__scroll">
         <div className="workout-calendar__grid" aria-label={`${monthLabel} workout calendar`} role="group">
           {WEEKDAYS.map(day => (

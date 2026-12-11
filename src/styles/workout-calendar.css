@@ -53,7 +53,6 @@
 .workout-calendar__selection-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
 .workout-calendar__selection-actions span { margin-right: 0.25rem; color: var(--_context-content-muted); font-size: 0.78rem; font-weight: 700; }
 .workout-calendar__selection-actions button { min-height: 44px; padding: 0.3rem 0.65rem; }
-.workout-calendar__drag-hint { margin: 0.5rem 0 0; color: var(--_context-content-muted); font-size: 0.8rem; text-align: center; }
 
 .workout-calendar__move-form { display: grid; gap: 0.85rem; }
 .workout-calendar__move-form h2 { margin: 0; }
