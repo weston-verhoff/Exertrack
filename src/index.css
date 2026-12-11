@@ -177,6 +177,13 @@ select{
   overflow-y: auto;
 }
 
+.layout.layout--unboxed {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--color-on-canvas);
+}
+
 /* === TYPOGRAPHY === */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-headline);

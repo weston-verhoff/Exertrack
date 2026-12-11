@@ -6,6 +6,7 @@ type LayoutProps = {
   padded?: boolean;
   scrollable?: boolean;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
+  unboxed?: boolean;
 };
 
 export function Layout({
@@ -13,6 +14,7 @@ export function Layout({
   padded = true,
   scrollable = false,
   maxWidth = 'md',
+  unboxed = false,
 }: LayoutProps) {
   const classNames = [
     'layout',
@@ -21,6 +23,7 @@ export function Layout({
     padded ? 'layout--padded' : '',
     scrollable ? 'layout--scrollable' : '',
     maxWidth ? `layout--${maxWidth}` : '',
+    unboxed ? 'layout--unboxed' : '',
   ]
     .filter(Boolean)
     .join(' ');

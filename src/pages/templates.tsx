@@ -582,7 +582,7 @@ export default function TemplatesPage() {
   );
 
   return (
-    <Layout>
+    <Layout unboxed>
       <h1 style={{ fontFamily: 'var(--font-headline)' }}>Saved Templates</h1>
 
       {!loading && (templates.length > 0 || groups.length > 0) && (

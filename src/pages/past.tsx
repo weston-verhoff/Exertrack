@@ -289,7 +289,7 @@ export default function PastWorkouts() {
   };
 
   return (
-    <Layout>
+    <Layout unboxed>
 		<div className="past-workouts-page">
 			<div className="past-workouts-page__actions">
 				<WorkoutButton label="Plan a Workout" icon={<Plus size={18} />} onClick={() => navigate('/plan')} />
