@@ -5,17 +5,43 @@
 .page-hero-surface {
   --_page-hero-wordmark: var(--image-brand-wordmark);
 
+  position: relative;
+  isolation: isolate;
   margin-inline: var(--global-header-content-gap);
   background-color: var(--color-surface-artwork, var(--_context-surface));
-  background-image:
-    radial-gradient(circle, color-mix(in srgb, var(--_context-content) 8%, transparent) 0.75px, transparent 1px),
-    var(--image-surface-hero);
-  background-position: 0 0, center;
-  background-repeat: repeat, no-repeat;
-  background-size: 12px 12px, cover;
+  background-image: var(--image-surface-hero);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
   color: var(--_context-content);
   border: 1px solid var(--_context-border);
   border-radius: 1rem;
+}
+
+.page-hero-surface::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--_context-content) 38%, transparent) 0.75px, transparent 1px);
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-size: 12px 12px;
+  -webkit-mask-image: url('../assets/hero-wave-mask.svg');
+  mask-image: url('../assets/hero-wave-mask.svg');
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.page-hero-surface > * {
+  position: relative;
+  z-index: 1;
 }
 
 .page-hero-wordmark {

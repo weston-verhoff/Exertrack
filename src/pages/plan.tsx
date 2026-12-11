@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useExercises } from '../hooks/useExercises';
-import { useTemplates } from '../hooks/useTemplates';
+import { ImportTemplate, useTemplates } from '../hooks/useTemplates';
 import { supabase } from '../supabase/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +24,7 @@ import { Drawer } from '../components/Drawer';
 import { WorkoutButton } from '../components/WorkoutButton';
 import { SwitchField } from '../components/SwitchField';
 import { ExerciseChip } from '../components/ExerciseChip';
-import { GripVertical, Plus, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, GripVertical, Plus, Search, X } from 'lucide-react';
 import '../styles/plan.css';
 import '../styles/metric-fields.css';
 import { BuilderExerciseConfig } from '../types/workoutBuilder';
@@ -44,6 +44,11 @@ import {
 } from '../utils/unitPreferences';
 
 type BuilderField = 'sets' | 'reps' | 'weight' | 'duration_seconds' | 'distance_value';
+
+const exercisePreview = (templates: ImportTemplate[]) => {
+  const names = templates.flatMap(template => template.template_exercises.map(item => item.exercise?.name).filter((name): name is string => Boolean(name)));
+  return Array.from(new Set(names)).join(', ') || 'No exercises yet';
+};
 
 type BuilderRowProps = {
   exercise: BuilderExerciseConfig;
@@ -176,7 +181,7 @@ export default function PlanSession() {
     refetch,
     addExercise,
   } = useExercises();
-  const { templates, loading: loadingTemplates } = useTemplates();
+  const { templates, groups, loading: loadingTemplates, error: templatesError } = useTemplates();
   const { user, userId, loading: authLoading } = useAuth();
   const accountSettings = user ? getAccountSettings(user) : null;
   const distanceSystem = accountSettings?.distanceSystem ?? 'imperial';
@@ -205,6 +210,11 @@ export default function PlanSession() {
   const [customDistanceUnit, setCustomDistanceUnit] = useState<DistanceUnit>('mi');
   const [customTrackLaps, setCustomTrackLaps] = useState(false);
   const [addingCustom, setAddingCustom] = useState(false);
+  const [importDrawerOpen, setImportDrawerOpen] = useState(false);
+  const [selectedTemplateGroupId, setSelectedTemplateGroupId] = useState<string | null>(null);
+  const [showTemplateGroup, setShowTemplateGroup] = useState(false);
+  const groupTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const groupBackRef = useRef<HTMLButtonElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -643,6 +653,38 @@ export default function PlanSession() {
     ? 'Update Workout'
     : 'Save';
 
+  const activeGroup = groups?.find(group => group.id === selectedTemplateGroupId);
+  const ungroupedTemplates = (templates ?? []).filter(template => !template.group_id);
+  const groupTemplates = (templates ?? []).filter(template => template.group_id === activeGroup?.id);
+  useEffect(() => {
+    if (!importDrawerOpen || !selectedTemplateGroupId) return;
+    if (showTemplateGroup) groupBackRef.current?.focus();
+    else groupTriggerRef.current?.focus();
+  }, [importDrawerOpen, selectedTemplateGroupId, showTemplateGroup]);
+  const openTemplateGroup = (groupId: string, trigger: HTMLButtonElement) => {
+    groupTriggerRef.current = trigger;
+    setSelectedTemplateGroupId(groupId);
+    setShowTemplateGroup(true);
+  };
+  const closeImportDrawer = () => {
+    setImportDrawerOpen(false);
+    setShowTemplateGroup(false);
+    setSelectedTemplateGroupId(null);
+  };
+  const importTemplate = (templateId: string) => {
+    closeImportDrawer();
+    navigate(`/plan?importTemplate=${templateId}`);
+  };
+  const renderImportTemplate = (template: ImportTemplate) => (
+    <button key={template.id} type="button" className="template-import-drawer__template" onClick={() => importTemplate(template.id)} aria-label={`Import ${template.name}`}>
+      <span className="template-import-drawer__copy">
+        <strong>{template.name}</strong>
+        <small>{exercisePreview([template])}</small>
+      </span>
+      <Download aria-hidden="true" size={24} />
+    </button>
+  );
+
   return (
     <div className="plan-page">
       <Layout padded={false} maxWidth="xl">
@@ -653,6 +695,7 @@ export default function PlanSession() {
           </div>
 
           <div className="plan-grid">
+            <div className="plan-workout-column">
             <div className="plan-workout-card sticky-card" data-tone="workout">
               <div className="plan-workout-card__header">
                 <input
@@ -704,6 +747,16 @@ export default function PlanSession() {
 
             </div>
 
+            <WorkoutButton
+              label="Import a Template"
+              icon={<Download size={20} />}
+              variant="secondary"
+              tone="library"
+              size="lg"
+              onClick={() => setImportDrawerOpen(true)}
+            />
+            </div>
+
             <div className="exercise-panel" data-tone="library">
               <div className="search-row">
                 <span className="filter-icon" aria-hidden="true"><Search size={18} /></span>
@@ -751,29 +804,71 @@ export default function PlanSession() {
           </div>
 
 
-          <div className="template-import">
-            <h3>Import a Template</h3>
-            {loadingTemplates ? (
-              <p>Loading templates...</p>
-            ) : templates.length === 0 ? (
-              <p className="muted">No templates available yet.</p>
-            ) : (
-              <div className="template-buttons">
-                {templates.map((template) => (
-                  <button
-                    key={template.id}
-                    className="template-pill"
-                    data-tone="library"
-                    onClick={() => navigate(`/plan?importTemplate=${template.id}`)}
-                  >
-                    Import &quot;{template.name}&quot; +
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </Layout>
+			<Drawer isOpen={importDrawerOpen} onClose={closeImportDrawer} width={560} tone="library" panelClassName="template-import-panel" contentClassName="template-import-drawer">
+        <section role="dialog" aria-modal="true" aria-labelledby={showTemplateGroup ? 'template-import-group-title' : 'template-import-title'}>
+          <div
+            className={`template-import-drawer__track${showTemplateGroup ? ' template-import-drawer__track--group' : ''}`}
+          >
+            <div className="template-import-drawer__view" aria-hidden={showTemplateGroup} inert={showTemplateGroup}>
+              <header className="template-import-drawer__header">
+                <h2 id="template-import-title">Import a Template</h2>
+              </header>
+              {loadingTemplates ? (
+                <p className="template-import-drawer__message">Loading templates...</p>
+              ) : templatesError ? (
+                <p className="template-import-drawer__message" role="alert">{templatesError}</p>
+              ) : (
+                <div className="template-import-drawer__list">
+                  {groups?.map(group => {
+                    const members = (templates ?? []).filter(template => template.group_id === group.id);
+                    return (
+                      <button key={group.id} type="button" className="template-import-drawer__group" onClick={event => openTemplateGroup(group.id, event.currentTarget)}>
+                        <span className="template-import-drawer__copy">
+                          <strong>{group.name}</strong>
+                          <small>{exercisePreview(members)}</small>
+                        </span>
+                        <ChevronRight aria-hidden="true" size={24} />
+                      </button>
+                    );
+                  })}
+                  {Boolean(groups?.length) && ungroupedTemplates.length > 0 && (
+                    <div className="template-import-drawer__divider" role="separator" />
+                  )}
+                  {ungroupedTemplates.map(renderImportTemplate)}
+                  {groups?.length === 0 && ungroupedTemplates.length === 0 && (
+                    <p className="template-import-drawer__message">No templates available yet.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <div
+              className="template-import-drawer__view"
+              aria-hidden={!showTemplateGroup}
+              inert={!showTemplateGroup}
+              onTransitionEnd={event => {
+                if (event.target === event.currentTarget && event.propertyName === 'transform' && !showTemplateGroup) {
+                  setSelectedTemplateGroupId(null);
+                }
+              }}
+            >
+              <header className="template-import-drawer__header">
+                <button ref={groupBackRef} type="button" className="template-import-drawer__back" aria-label="Back to template groups" onClick={() => setShowTemplateGroup(false)}>
+                  <ChevronLeft aria-hidden="true" size={24} />
+                </button>
+                <h2 id="template-import-group-title">{activeGroup?.name}</h2>
+              </header>
+              <div className="template-import-drawer__list">
+                {groupTemplates.map(renderImportTemplate)}
+                {activeGroup && groupTemplates.length === 0 && (
+                  <p className="template-import-drawer__message">No templates in this group.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      </Drawer>
 			<Drawer isOpen={addingCustom} onClose={closeCustomDrawer} width={440} tone="library">
         <div data-tone="library">
         <div className="custom-drawer__header">

@@ -1,7 +1,7 @@
 /* Fallbacks must never outrank a complete generated theme, regardless of import order. */
 :where(:root) {
-  --font-headline: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-headline: 'Barlow Condensed', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Barlow', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --global-header-height: 64px;
   --global-header-content-gap: 16px;
   --image-surface-canvas: none;

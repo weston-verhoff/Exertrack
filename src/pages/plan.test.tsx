@@ -101,6 +101,56 @@ describe('planner metric fields', () => {
 });
 
 describe('planner imports', () => {
+  it('opens groups and ungrouped templates, then imports from a group', () => {
+    const navigate = jest.fn();
+    (useSearchParams as jest.Mock).mockReturnValue([new URLSearchParams()]);
+    (useNavigate as jest.Mock).mockReturnValue(navigate);
+    (useExercises as jest.Mock).mockReturnValue({
+      exercises: [],
+      loading: false,
+      refetch: jest.fn(),
+      addExercise: jest.fn(),
+    });
+    (useTemplates as jest.Mock).mockReturnValue({
+      templates: [
+        { id: 'grouped', name: 'Push day', group_id: 'group-1', template_exercises: [{ order: 0, exercise: { name: 'Bench Press' } }] },
+        { id: 'ungrouped', name: 'Quick run', group_id: null, template_exercises: [{ order: 0, exercise: { name: 'Treadmill' } }] },
+      ],
+      groups: [{ id: 'group-1', name: 'Strength', archived_at: null, sort_order: 0 }],
+      loading: false,
+      error: null,
+    });
+    (useAuth as jest.Mock).mockReturnValue({ user: { user_metadata: {} }, userId: 'user-1', loading: false });
+    (useSystemAlerts as jest.Mock).mockReturnValue({ dismissAlertGroup: jest.fn(), showAlert: jest.fn() });
+
+    const { container } = render(<PlanSession />);
+    const trigger = screen.getByRole('button', { name: 'Import a Template' });
+    expect(container.querySelector('.plan-workout-column')).toContainElement(trigger);
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole('button', { name: /Strength/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import Quick run' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import Push day' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Strength/ }));
+    const track = document.querySelector('.template-import-drawer__track') as HTMLElement;
+    expect(track).toHaveClass('template-import-drawer__track--group');
+    expect(screen.getByRole('heading', { name: 'Strength' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import Push day' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import Quick run' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to template groups' })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to template groups' }));
+    expect(track).not.toHaveClass('template-import-drawer__track--group');
+    expect(track.lastElementChild).toHaveTextContent('Push day');
+    expect(screen.getByRole('button', { name: 'Import Quick run' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Strength/ })).toHaveFocus();
+    fireEvent.transitionEnd(track.lastElementChild as Element, { propertyName: 'transform' });
+    fireEvent.click(screen.getByRole('button', { name: /Strength/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import Push day' }));
+    expect(navigate).toHaveBeenCalledWith('/plan?importTemplate=grouped');
+  });
+
   it('keeps the selected date when importing a template', async () => {
     let searchParams = new URLSearchParams();
     (useSearchParams as jest.Mock).mockImplementation(() => [searchParams]);

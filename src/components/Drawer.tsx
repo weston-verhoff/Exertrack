@@ -12,6 +12,7 @@ interface DrawerProps {
   tone?: ComponentTone;
   theme?: AppTheme;
   contentClassName?: string;
+  panelClassName?: string;
 }
 
 export function Drawer({
@@ -22,6 +23,7 @@ export function Drawer({
   tone,
   theme,
   contentClassName,
+  panelClassName,
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
 
@@ -75,7 +77,7 @@ export function Drawer({
 
       <aside
         data-tone={tone}
-        className={`drawer-panel color-context ${isOpen ? 'open' : 'closed'}`}
+        className={`drawer-panel color-context ${isOpen ? 'open' : 'closed'}${panelClassName ? ` ${panelClassName}` : ''}`}
         style={{ width }}
         onAnimationEnd={handleAnimationEnd}
       >

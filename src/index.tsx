@@ -1,10 +1,19 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow/latin-700.css';
+import '@fontsource/barlow/latin-800.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-800.css';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import './styles/themes.generated.css';
 import './styles/color-context.css';
+import './styles/page-background.css';
 import './styles/page-hero.css';
 // Shared component styles load once, in a fixed order across lazy routes.
 import './styles/drawer.css';

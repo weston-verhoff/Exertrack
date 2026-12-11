@@ -179,6 +179,7 @@ select{
 
 /* === TYPOGRAPHY === */
 h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-headline);
   font-weight: 600;
 }
 h1 { font-size: 2.2em; }
@@ -409,6 +410,8 @@ input.exerciseSearch{
 	gap: 1rem;
 	overflow-x: auto;
 	overflow-y: hidden;
+	/* Keep the card shadows inside the scrollable area. */
+	padding: 0.75rem 1.25rem 1.75rem;
 	scrollbar-width: none;
 	width: 100%;
 	margin: 0 auto;

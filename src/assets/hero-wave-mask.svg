@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" preserveAspectRatio="none">
+  <defs>
+    <filter id="soft-wave" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="19" />
+    </filter>
+  </defs>
+  <!-- A faint base keeps the grid visible between the curved highlights. -->
+  <rect width="1000" height="480" fill="white" opacity=".21" />
+  <g fill="none" stroke="white" stroke-linecap="round" filter="url(#soft-wave)">
+    <path d="M -110 132 C 75 295 165 45 340 160 S 590 325 740 158 S 960 70 1110 210" stroke-width="55" opacity=".95" />
+    <path d="M -100 374 C 95 250 190 490 360 350 S 600 155 760 310 S 960 470 1110 260" stroke-width="60" opacity=".88" />
+  </g>
+</svg>
