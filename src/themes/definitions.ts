@@ -5,7 +5,7 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
   { id: 'default', name: 'Light', mode: 'light', generatorVersion: 1,
     seeds: { canvas: '#f4f4f2', surface: '#ffffff', text: '#242423', primary: '#40586c', secondary: '#000000', info: '#40586c', success: '#367346', danger: '#ac3434' } },
   { id: 'dark', name: 'Dark', mode: 'dark', generatorVersion: 1,
-    seeds: { canvas: '#121212', surface: '#252524', text: '#f1f1ef', primary: '#b7c9d9', secondary: '#b9d8c1', info: '#9ab8d2', success: '#86c997', danger: '#f0a0a0' } },
+    seeds: { canvas: '#121212', surface: '#252524', text: '#f1f1ef', primary: '#b7c9d9', secondary: '#4678eb', info: '#9ab8d2', success: '#86c997', danger: '#f0a0a0' } },
   { id: 'up-and-up', name: 'Up & Up', mode: 'light', generatorVersion: 1,
     seeds: { canvas: '#edf6ff', surface: '#f7fbff', text: '#102a43', primary: '#1769aa', secondary: '#df791f', info: '#1769aa', success: '#327052', danger: '#b63f48' } },
   { id: 'baseball', name: 'Baseball', mode: 'mixed', generatorVersion: 1,
