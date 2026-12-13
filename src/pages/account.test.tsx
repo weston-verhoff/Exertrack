@@ -65,6 +65,14 @@ jest.mock('../components/WeightTrackingSection', () => ({
   WeightTrackingSection: () => <div data-testid="weight-tracking" />,
 }));
 
+jest.mock('../components/TrainingBlocksFeature', () => ({
+  TrainingBlocksFeature: () => <div data-testid="training-blocks" />,
+}));
+
+jest.mock('../services/trainingBlockService', () => ({
+  fetchTrainingBlocks: () => Promise.resolve({ data: [], error: null }),
+}));
+
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     user: { user_metadata: {} },
@@ -282,6 +290,7 @@ describe('AccountPage custom exercise editor', () => {
         sets: setCount,
         reps: 10,
         weight: 200,
+        workout_sets: Array.from({ length: setCount }, (_, index) => ({ set_number: index + 1, completed: true })),
         exercise: { name: 'Bench Press', target_muscle: 'Chest', exercise_type: 'strength' },
       }],
     });

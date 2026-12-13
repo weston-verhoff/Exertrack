@@ -16,7 +16,7 @@ export interface ImportTemplate {
 
 const EXERCISE_PREVIEW = 'template_exercises(order, exercise:exercise_id(name))';
 
-export function useTemplates() {
+export function useTemplates(enabled = true) {
   const [templates, setTemplates] = useState<ImportTemplate[]>([]);
   const [groups, setGroups] = useState<TemplateGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,6 +24,7 @@ export function useTemplates() {
   const { userId, loading: authLoading } = useAuth();
 
   useEffect(() => {
+    if (!enabled) return;
     if (authLoading) return;
     if (!userId) {
       setTemplates([]);
@@ -89,7 +90,7 @@ export function useTemplates() {
 
     void fetchTemplates();
     return () => { cancelled = true; };
-  }, [authLoading, userId]);
+  }, [authLoading, enabled, userId]);
 
   return { templates, groups, loading, error };
 }

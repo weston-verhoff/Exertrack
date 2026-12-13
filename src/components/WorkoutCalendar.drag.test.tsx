@@ -21,6 +21,7 @@ jest.mock('@dnd-kit/core', () => ({
 
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ userId: 'user-1' }) }));
 jest.mock('../services/workoutService', () => ({ fetchWorkoutsInDateRange: jest.fn() }));
+jest.mock('../services/trainingBlockService', () => ({ fetchTrainingBlocks: () => Promise.resolve({ data: [], error: null }) }));
 jest.mock('./WorkoutDetailsDrawer', () => ({ WorkoutDetailsDrawer: () => null }));
 
 const workouts: WorkoutWithTemplate[] = [

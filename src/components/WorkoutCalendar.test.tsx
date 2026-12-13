@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { WorkoutCalendar, getCalendarDays, getMovedWorkoutDates } from './WorkoutCalendar';
+import { WorkoutCalendar, getBlockBannerSpans, getCalendarDays, getMovedWorkoutDates } from './WorkoutCalendar';
 import { fetchWorkoutsInDateRange } from '../services/workoutService';
 import { WorkoutWithTemplate } from '../services/workoutService';
+import { fetchTrainingBlocks } from '../services/trainingBlockService';
+import { TrainingBlock } from '../utils/trainingBlocks';
 
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ userId: 'user-1' }),
@@ -10,6 +12,8 @@ jest.mock('../context/AuthContext', () => ({
 jest.mock('../services/workoutService', () => ({
   fetchWorkoutsInDateRange: jest.fn(),
 }));
+jest.mock('../services/trainingBlockService', () => ({ fetchTrainingBlocks: jest.fn() }));
+jest.mock('./TrainingBlocksFeature', () => ({ TrainingBlocksFeature: ({ openId }: any) => <div data-testid="block-drawer">{openId}</div> }));
 
 jest.mock('./WorkoutDetailsDrawer', () => ({
   WorkoutDetailsDrawer: ({ workout, onClose }: any) => (
@@ -27,6 +31,10 @@ const workout: WorkoutWithTemplate = {
   template: { name: 'Leg day' },
   workout_exercises: [],
 };
+const trainingBlock: TrainingBlock = {
+  id: 'block-1', user_id: 'user-1', name: 'Fall Build', phase: 'mass_gaining', start_date: '2026-08-29', planned_end_date: '2026-10-05', effective_end_date: null,
+  template_snapshots: [], priority_muscles: [], planning_notes: '', retrospective_notes: '', weekly_rate_kg: null, starting_weight_kg: null, anchor_source: null, created_at: '', updated_at: '', segments: [],
+};
 
 describe('WorkoutCalendar', () => {
   beforeEach(() => {
@@ -35,6 +43,7 @@ describe('WorkoutCalendar', () => {
       data: [workout],
       error: null,
     });
+    jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [], error: null });
     jest.useFakeTimers().setSystemTime(new Date(2026, 8, 25));
   });
 
@@ -47,6 +56,35 @@ describe('WorkoutCalendar', () => {
     expect(days).toHaveLength(35);
     expect(days[0].getDay()).toBe(0);
     expect(days[days.length - 1].getDay()).toBe(6);
+  });
+
+  it('clips block banners across weeks and months and opens details', async () => {
+    const august = getBlockBannerSpans(getCalendarDays(new Date(2026, 7, 1)), [trainingBlock]);
+    const september = getBlockBannerSpans(getCalendarDays(new Date(2026, 8, 1)), [trainingBlock]);
+    const october = getBlockBannerSpans(getCalendarDays(new Date(2026, 9, 1)), [trainingBlock]);
+    expect(august.find(span => span.length === 1)).toEqual(expect.objectContaining({ showLabel: true, continuesBefore: false, continuesAfter: true }));
+    expect(september[0]).toEqual(expect.objectContaining({ start: 0, length: 7, showLabel: true, continuesBefore: true, continuesAfter: true }));
+    expect(september.filter(span => span.showLabel)).toHaveLength(1);
+    expect(september[1]).toEqual(expect.objectContaining({ showLabel: false, continuesBefore: true, continuesAfter: true }));
+    expect(october[0]).toEqual(expect.objectContaining({ showLabel: true, continuesBefore: true, continuesAfter: true }));
+    expect(october[1]).toEqual(expect.objectContaining({ showLabel: false, continuesBefore: true, continuesAfter: false }));
+    jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [trainingBlock], error: null });
+    render(<WorkoutCalendar initialWorkouts={[]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} />);
+    const banner = await screen.findAllByRole('button', { name: 'View training block Fall Build' });
+    expect(banner.filter(button => button.textContent === 'Fall Build')).toHaveLength(1);
+    expect(banner[0]).toHaveClass('workout-calendar__block-banner--active');
+    expect(banner[0]).toHaveClass('workout-calendar__block-banner--continues-before', 'workout-calendar__block-banner--continues-after');
+    fireEvent.click(banner[0]);
+    expect(screen.getByTestId('block-drawer')).toHaveTextContent('block-1');
+  });
+
+  it('uses the past banner color for completed and early-ended blocks', async () => {
+    const completed = { ...trainingBlock, id: 'completed-block', name: 'Completed Block', start_date: '2026-08-30', planned_end_date: '2026-09-10' };
+    const endedEarly = { ...trainingBlock, id: 'early-block', name: 'Ended Early Block', start_date: '2026-09-11', planned_end_date: '2026-09-30', effective_end_date: '2026-09-18' };
+    jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [completed, endedEarly], error: null });
+    await act(async () => { render(<WorkoutCalendar initialWorkouts={[]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} />); });
+    expect(screen.getAllByRole('button', { name: 'View training block Completed Block' })[0]).toHaveClass('workout-calendar__block-banner--past');
+    expect(screen.getAllByRole('button', { name: 'View training block Ended Early Block' })[0]).toHaveClass('workout-calendar__block-banner--past');
   });
 
   it('loads the visible month and opens the workout drawer from View', async () => {

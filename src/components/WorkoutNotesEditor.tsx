@@ -19,9 +19,10 @@ interface Props {
   value?: string | null;
   onChange?: (value: string) => void;
   disabled?: boolean;
+  ariaLabel?: string;
 }
 
-export function WorkoutNotesEditor({ value, onChange, disabled = false }: Props) {
+export function WorkoutNotesEditor({ value, onChange, disabled = false, ariaLabel = 'Notes about this workout' }: Props) {
   const normalizedValue = value ?? '';
   const previousPropValue = useRef(normalizedValue);
   const onChangeRef = useRef(onChange);
@@ -35,7 +36,7 @@ export function WorkoutNotesEditor({ value, onChange, disabled = false }: Props)
     editorProps: {
       attributes: {
         role: 'textbox',
-        'aria-label': 'Notes about this workout',
+        'aria-label': ariaLabel,
         'aria-multiline': 'true',
       },
     },

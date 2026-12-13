@@ -2,8 +2,9 @@ import { ExportWorkout } from '../services/workoutExportService';
 import { WorkoutSet } from '../types/workout';
 import { formatDuration, paceSecondsPerUnit, speedPerHour } from './cardio';
 import { workoutNotesToText } from './workoutNotes';
+import { effectiveEnd, TrainingBlock } from './trainingBlocks';
 
-export type WorkoutExportScope = 'all' | 'past' | 'this-week' | '2-weeks' | 'planned' | 'custom-range' | 'selected';
+export type WorkoutExportScope = 'all' | 'past' | 'this-week' | '2-weeks' | 'planned' | 'custom-range' | 'training-block' | 'selected';
 
 const formatWorkoutDate = (dateString: string) => {
   const [yearValue, monthValue, dayValue] = dateString.split('-').map(Number);
@@ -145,6 +146,9 @@ export const filterWorkoutsForExport = ({
     case 'custom-range':
       if (!startDate || !endDate) return [];
       return workouts.filter(workout => workout.date >= startDate && workout.date <= endDate);
+    case 'training-block':
+      if (!startDate || !endDate) return [];
+      return workouts.filter(workout => workout.status !== 'canceled' && workout.date >= startDate && workout.date <= endDate);
     case 'selected': {
       const ids = new Set(selectedIds ?? []);
       return workouts.filter(workout => ids.has(workout.id));
@@ -159,7 +163,13 @@ const EXPORT_SCOPE_FILENAMES: Record<WorkoutExportScope, string> = {
   '2-weeks': '2-weeks',
   planned: 'planned',
   'custom-range': 'custom-range',
+  'training-block': 'training-block',
   selected: 'selected',
+};
+
+export const buildTrainingBlockExportFilename = (block: Pick<TrainingBlock, 'name' | 'start_date' | 'planned_end_date' | 'effective_end_date'>) => {
+  const name = block.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'block';
+  return `iwynfitness-block-${name}-${block.start_date}-to-${effectiveEnd(block)}.txt`;
 };
 
 export const buildWorkoutExportFilename = (

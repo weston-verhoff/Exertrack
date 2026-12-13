@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { WorkoutExportScope } from '../utils/workoutExport';
+import { effectiveEnd, TrainingBlock } from '../utils/trainingBlocks';
 import { Drawer } from './Drawer';
 import { WorkoutButton } from './WorkoutButton';
 import '../styles/workout-export-drawer.css';
@@ -14,20 +15,28 @@ const OPTIONS: Array<{ value: DrawerScope; label: string }> = [
   { value: 'planned', label: 'Future workouts' },
   { value: 'past', label: 'Past workouts' },
   { value: 'custom-range', label: 'Custom date range' },
+  { value: 'training-block', label: 'Training block' },
 ];
 
 export function WorkoutExportDrawer({
   isOpen,
   onClose,
   onExport,
+  blocks = [],
+  blocksLoading = false,
+  blocksError = '',
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onExport: (scope: DrawerScope, range?: { startDate: string; endDate: string }) => Promise<boolean>;
+  onExport: (scope: DrawerScope, range?: { startDate: string; endDate: string }, blockId?: string) => Promise<boolean>;
+  blocks?: Array<Pick<TrainingBlock, 'id' | 'name' | 'start_date' | 'planned_end_date' | 'effective_end_date'>>;
+  blocksLoading?: boolean;
+  blocksError?: string;
 }) {
   const [scope, setScope] = useState<DrawerScope | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [blockId, setBlockId] = useState('');
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -35,19 +44,22 @@ export function WorkoutExportDrawer({
       setScope(null);
       setStartDate('');
       setEndDate('');
+      setBlockId('');
       setExporting(false);
     }
   }, [isOpen]);
 
   const rangeInvalid = scope === 'custom-range' && (!startDate || !endDate || startDate > endDate);
-  const canExport = Boolean(scope) && !rangeInvalid && !exporting;
+  const blockInvalid = scope === 'training-block' && (blocksLoading || Boolean(blocksError) || !blocks.some(block => block.id === blockId));
+  const canExport = Boolean(scope) && !rangeInvalid && !blockInvalid && !exporting;
 
   const submit = async () => {
     if (!scope || !canExport) return;
     setExporting(true);
     const succeeded = await onExport(
       scope,
-      scope === 'custom-range' ? { startDate, endDate } : undefined
+      scope === 'custom-range' ? { startDate, endDate } : undefined,
+      scope === 'training-block' ? blockId : undefined
     );
     setExporting(false);
     if (succeeded) onClose();
@@ -83,6 +95,17 @@ export function WorkoutExportDrawer({
             {startDate && endDate && startDate > endDate && <p role="alert">Start date must be on or before end date.</p>}
           </div>
         )}
+
+        {scope === 'training-block' && <div className="workout-export-block">
+          <label>Training block<select value={blockId} disabled={blocksLoading || Boolean(blocksError) || exporting} onChange={event => setBlockId(event.target.value)}>
+            <option value="">Choose a block</option>
+            {blocks.map(block => <option key={block.id} value={block.id}>{block.name} ({block.start_date} – {effectiveEnd(block)})</option>)}
+          </select></label>
+          {blocksLoading && <p>Loading training blocks...</p>}
+          {blocksError && <p role="alert">{blocksError}</p>}
+          {!blocksLoading && !blocksError && blocks.length === 0 && <p>No training blocks available.</p>}
+          <p>Exports completed and planned workouts from the selected block.</p>
+        </div>}
 
         <div className="workout-export-actions">
           <WorkoutButton label="Cancel" variant="secondary" disabled={exporting} onClick={onClose} />

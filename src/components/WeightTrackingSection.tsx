@@ -24,6 +24,7 @@ import {
   downloadCsvFile,
 } from '../utils/weightTracking';
 import { getTimeAwareEma } from '../utils/chartAnalytics';
+import { blockStatus, daysBetween, emaAt, effectiveEnd, plannedWeightAt, trajectoryPoints, TrainingBlock } from '../utils/trainingBlocks';
 
 type DrawerMode = 'closed' | 'add' | 'history' | 'edit';
 
@@ -80,10 +81,12 @@ export function WeightTrackingSection({
   userId,
   weightSystem,
   theme,
+  blocks = [],
 }: {
   userId: string;
   weightSystem: WeightSystem;
   theme: string;
+  blocks?: TrainingBlock[];
 }) {
   const [entries, setEntries] = useState<WeightEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,6 +142,7 @@ export function WeightTrackingSection({
       styles.getPropertyValue('--color-chart-series-1-fill').trim();
     const trendColor =
       styles.getPropertyValue('--color-chart-series-3').trim() || lineColor;
+    const planColor = styles.getPropertyValue('--color-chart-series-1').trim() || trendColor;
     const weights = chartEntries.map((entry) =>
       formatWeightValue(entry.weight_kg, weightSystem)
     );
@@ -181,9 +185,35 @@ export function WeightTrackingSection({
           tension: 0.35,
           order: 1,
         }] : []),
+        ...blocks.flatMap(block => {
+          const visibleSegments = block.segments.filter(segment => !segment.superseded_at);
+          return visibleSegments.map((segment, index) => ({
+          label: `${block.name} plan${index > 0 ? ` adjustment ${index + 1}` : ''}`,
+          data: trajectoryPoints(segment).map(point => ({ x: dateKeyToChartDay(point.date), y: formatWeightValue(point.weight_kg, weightSystem) })),
+          borderColor: blockStatus(block, today) === 'active' && index === visibleSegments.length - 1 ? planColor : trendColor,
+          backgroundColor: 'transparent',
+          borderDash: [7, 5],
+          borderWidth: blockStatus(block, today) === 'active' && index === visibleSegments.length - 1 ? 2.5 : 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0,
+          order: 0,
+        }));
+        }),
       ],
     };
-  }, [chartEntries, theme, unit, weightSystem]);
+  }, [blocks, chartEntries, theme, today, unit, weightSystem]);
+
+  const activeBlock = blocks.find(block => blockStatus(block, today) === 'active');
+  const actualTrend = emaAt(entries, today);
+  const plannedTrend = activeBlock ? plannedWeightAt(activeBlock.segments, today) : null;
+  const startTrend = activeBlock ? emaAt(entries, activeBlock.start_date) : null;
+  const projectedEnd = activeBlock ? plannedWeightAt(activeBlock.segments, effectiveEnd(activeBlock)) : null;
+  const measuredDuringBlock = activeBlock ? entries.filter(entry => entry.weighed_on >= activeBlock.start_date && entry.weighed_on <= today) : [];
+  const firstMeasurement = measuredDuringBlock.length ? measuredDuringBlock.reduce((first, entry) => entry.weighed_on < first ? entry.weighed_on : first, measuredDuringBlock[0].weighed_on) : null;
+  const lastMeasurement = measuredDuringBlock.length ? measuredDuringBlock.reduce((last, entry) => entry.weighed_on > last ? entry.weighed_on : last, measuredDuringBlock[0].weighed_on) : null;
+  const actualWeeklyRate = firstMeasurement && lastMeasurement && daysBetween(firstMeasurement, lastMeasurement) >= 7
+    ? ((emaAt(entries, lastMeasurement) ?? 0) - (emaAt(entries, firstMeasurement) ?? 0)) * 7 / daysBetween(firstMeasurement, lastMeasurement) : null;
 
   const closeDrawer = () => {
     setDrawerMode('closed');
@@ -314,7 +344,7 @@ export function WeightTrackingSection({
           <ChartSkeleton />
         ) : loadError ? (
           <p>{loadError}</p>
-        ) : entries.length ? (
+        ) : entries.length || blocks.some(block => block.segments.length > 0) ? (
           <Line plugins={[themeChartPlugin]}
             data={chartData}
             options={{
@@ -350,6 +380,16 @@ export function WeightTrackingSection({
           <p>No weigh-ins yet.</p>
         )}
       </div>
+      {activeBlock && plannedTrend !== null && <div className="weight-tracking__plan-feedback" aria-label="Training block weight plan" role="group">
+        <strong>{activeBlock.name} weight plan</strong>
+        <span>Planned trend today: {formatWeightDisplay(plannedTrend, weightSystem)} {unit}</span>
+        {actualTrend !== null && <span>Actual trend: {formatWeightDisplay(actualTrend, weightSystem)} {unit} · Difference: {formatWeightDisplay(actualTrend - plannedTrend, weightSystem)} {unit}</span>}
+        {actualTrend !== null && startTrend !== null && measuredDuringBlock.length > 0 && <span>Actual change: {formatWeightDisplay(actualTrend - startTrend, weightSystem)} {unit}</span>}
+        {activeBlock.starting_weight_kg !== null && <span>Planned change: {formatWeightDisplay(plannedTrend - activeBlock.starting_weight_kg, weightSystem)} {unit}</span>}
+        {actualWeeklyRate !== null && <span>Actual weekly change: {formatWeightDisplay(actualWeeklyRate, weightSystem)} {unit}/week</span>}
+        {activeBlock.weekly_rate_kg !== null && <span>Target weekly change: {formatWeightDisplay(activeBlock.weekly_rate_kg, weightSystem)} {unit}/week</span>}
+        {projectedEnd !== null && <span>Projected ending weight: {formatWeightDisplay(projectedEnd, weightSystem)} {unit}</span>}
+      </div>}
       <div className="weight-tracking__actions">
         <WorkoutButton label="Add Weigh-in" onClick={openAdd} />
         <WorkoutButton label="Edit Weigh-ins" variant="secondary" onClick={() => setDrawerMode('history')} />

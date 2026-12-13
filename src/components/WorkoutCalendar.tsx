@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
 import { CollisionDetection, DndContext, DragEndEvent, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { fetchWorkoutsInDateRange, WorkoutWithTemplate } from '../services/workoutService';
@@ -8,6 +8,10 @@ import { WorkoutDetailsDrawer } from './WorkoutDetailsDrawer';
 import { BulkDeleteDialog } from './BulkDeleteDialog';
 import { WorkoutButton } from './WorkoutButton';
 import { Drawer } from './Drawer';
+import { TrainingBlocksFeature } from './TrainingBlocksFeature';
+import { fetchTrainingBlocks } from '../services/trainingBlockService';
+import { TrainingBlock, blockStatus, effectiveEnd } from '../utils/trainingBlocks';
+import { getAccountSettings } from '../services/accountService';
 import '../styles/workout-calendar.css';
 
 interface Props {
@@ -54,6 +58,28 @@ export const getCalendarDays = (month: Date) => {
     days.push(new Date(cursor));
   }
   return days;
+};
+
+export const getBlockBannerSpans = (days: Date[], blocks: TrainingBlock[]) => {
+  const keys = days.map(toDateKey);
+  const result: Array<{ block: TrainingBlock; start: number; length: number; week: number; showLabel: boolean; continuesBefore: boolean; continuesAfter: boolean }> = [];
+  const labelledBlocks = new Set<string>();
+  for (let week = 0; week < keys.length / 7; week += 1) {
+    const first = week * 7;
+    blocks.forEach(block => {
+      const end = effectiveEnd(block);
+      const start = keys.slice(first, first + 7).findIndex(key => key >= block.start_date && key <= end);
+      if (start < 0) return;
+      let length = 0;
+      while (start + length < 7 && keys[first + start + length] <= end) length += 1;
+      const spanStart = keys[first + start];
+      const spanEnd = keys[first + start + length - 1];
+      const showLabel = !labelledBlocks.has(block.id);
+      labelledBlocks.add(block.id);
+      result.push({ block, start, length, week, showLabel, continuesBefore: block.start_date < spanStart, continuesAfter: end > spanEnd });
+    });
+  }
+  return result;
 };
 
 const getCalendarRange = (month: Date) => {
@@ -105,18 +131,20 @@ function WorkoutDragHandle({ workout, surface, disabled }: {
   );
 }
 
-function CalendarDropDay({ dateKey, className, enabled, children }: {
+function CalendarDropDay({ dateKey, className, enabled, children, column, row }: {
   dateKey: string;
   className: string;
   enabled: boolean;
   children: ReactNode;
+  column: number;
+  row: number;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `date:${dateKey}`,
     data: { dateKey },
     disabled: !enabled,
   });
-  return <div ref={setNodeRef} className={`${className}${isOver ? ' workout-calendar__day--drop-target' : ''}`}>{children}</div>;
+  return <div ref={setNodeRef} style={{ gridColumn: column, gridRow: row }} className={`${className}${isOver ? ' workout-calendar__day--drop-target' : ''}`}>{children}</div>;
 }
 
 export function WorkoutCalendar({
@@ -128,7 +156,17 @@ export function WorkoutCalendar({
   onDeleteSelected,
   onMoveSelected,
 }: Props) {
-  const { userId } = useAuth();
+  const { userId, user } = useAuth();
+  const [trainingBlocks, setTrainingBlocks] = useState<TrainingBlock[]>([]);
+  const [blockLoadError, setBlockLoadError] = useState<string | null>(null);
+  const [openBlockId, setOpenBlockId] = useState<string | null>(null);
+  const refreshBlocks = useCallback(async () => {
+    if (!userId) return;
+    const result = await fetchTrainingBlocks(userId);
+    if (result.error) setBlockLoadError(result.error);
+    else { setBlockLoadError(null); setTrainingBlocks(result.data ?? []); }
+  }, [userId]);
+  useEffect(() => { void refreshBlocks(); }, [refreshBlocks]);
   const [month, setMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
@@ -298,6 +336,7 @@ export function WorkoutCalendar({
   };
 
   const todayKey = toDateKey(new Date());
+  const bannerSpans = getBlockBannerSpans(days, trainingBlocks);
   const monthLabel = new Intl.DateTimeFormat('en-US', {
     month: 'long',
     year: 'numeric',
@@ -352,18 +391,20 @@ export function WorkoutCalendar({
       </div>
       <div className="workout-calendar__scroll">
         <div className="workout-calendar__grid" aria-label={`${monthLabel} workout calendar`} role="group">
-          {WEEKDAYS.map(day => (
-            <div className="workout-calendar__weekday" key={day}>{day}</div>
+          {WEEKDAYS.map((day, index) => (
+            <div className="workout-calendar__weekday" style={{ gridColumn: index + 1, gridRow: 1 }} key={day}>{day}</div>
           ))}
-          {days.map(day => {
+          {days.map((day, index) => {
             const dateKey = toDateKey(day);
             const dayWorkouts = workoutsByDate.get(dateKey) ?? [];
             const isOutsideMonth = day.getMonth() !== month.getMonth();
             return (
               <CalendarDropDay
                 dateKey={dateKey}
+                column={index % 7 + 1}
+                row={Math.floor(index / 7) + 2}
                 enabled={selectionMode && !selectionBusy}
-                className={`workout-calendar__day${isOutsideMonth ? ' workout-calendar__day--outside' : ''}${dateKey === todayKey ? ' workout-calendar__day--today' : ''}${dateKey === selectedDate ? ' workout-calendar__day--selected' : ''}`}
+                className={`workout-calendar__day${isOutsideMonth ? ' workout-calendar__day--outside' : ''}${dateKey === todayKey ? ' workout-calendar__day--today' : ''}${dateKey === selectedDate ? ' workout-calendar__day--selected' : ''}${trainingBlocks.some(block => block.start_date <= dateKey && effectiveEnd(block) >= dateKey) ? ' workout-calendar__day--block' : ''}`}
                 key={dateKey}
               >
                 <button
@@ -422,6 +463,18 @@ export function WorkoutCalendar({
               </CalendarDropDay>
             );
           })}
+          {bannerSpans.map(({ block, start, length, week, showLabel, continuesBefore, continuesAfter }) => {
+            const status = blockStatus(block, todayKey);
+            return <button
+              key={`${block.id}-${week}`}
+              type="button"
+              className={`workout-calendar__block-banner${status === 'active' ? ' workout-calendar__block-banner--active' : status === 'completed' || status === 'ended_early' ? ' workout-calendar__block-banner--past' : ''}${continuesBefore ? ' workout-calendar__block-banner--continues-before' : ''}${continuesAfter ? ' workout-calendar__block-banner--continues-after' : ''}`}
+              style={{ gridColumn: `${start + 1} / span ${length}`, gridRow: week + 2 }}
+              title={block.name}
+              aria-label={`View training block ${block.name}`}
+              onClick={() => setOpenBlockId(block.id)}
+            >{showLabel && <span>{block.name}</span>}</button>;
+          })}
         </div>
       </div>
 
@@ -463,6 +516,7 @@ export function WorkoutCalendar({
 
       {loading && <p className="workout-calendar__message" role="status">Loading calendar…</p>}
       {loadError && <p className="workout-calendar__message" role="alert">Calendar workouts could not be loaded.</p>}
+      {blockLoadError && <p className="workout-calendar__message" role="alert">Training blocks could not be loaded.</p>}
 
       {selectedWorkout && (
         <WorkoutDetailsDrawer
@@ -483,6 +537,7 @@ export function WorkoutCalendar({
           onWorkoutUpdated={updateWorkout}
         />
       )}
+      {userId && openBlockId && <TrainingBlocksFeature userId={userId} weightSystem={user ? getAccountSettings(user).weightSystem : 'imperial'} blocks={trainingBlocks} onRefresh={refreshBlocks} openId={openBlockId} onClose={() => setOpenBlockId(null)} />}
       {showDeleteDialog && (
         <BulkDeleteDialog
           count={selectedWorkouts.size}

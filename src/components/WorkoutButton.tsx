@@ -8,7 +8,7 @@ export type WorkoutButtonIntent = 'neutral' | 'positive' | 'danger';
 interface WorkoutButtonProps {
   label: string;
   icon?: ReactNode;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   variant?: WorkoutButtonVariant;
   intent?: WorkoutButtonIntent;
   disabled?: boolean;

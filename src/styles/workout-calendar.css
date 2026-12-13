@@ -75,6 +75,72 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
+.workout-calendar__block-banner {
+  --block-left-tip: 0px;
+  --block-right-tip: 0px;
+  --block-start-accent: 3px;
+  --block-base-fill: var(--_context-surface-raised);
+  --block-fill: var(--block-base-fill);
+  --block-border: var(--_context-border-strong);
+  --block-accent: var(--color-chart-series-1);
+  position: relative;
+  display: flex;
+  z-index: 2;
+  align-self: start;
+  align-items: center;
+  min-width: 0;
+  height: 1.25rem;
+  margin: 2.35rem .3rem 0;
+  padding: 0 .35rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--block-border);
+  color: var(--_context-content);
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  clip-path: polygon(var(--block-left-tip) 0, calc(100% - var(--block-right-tip)) 0, 100% 50%, calc(100% - var(--block-right-tip)) 100%, var(--block-left-tip) 100%, 0 50%);
+}
+.workout-calendar__block-banner::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 1px;
+  background: var(--block-fill);
+  clip-path: polygon(var(--block-left-tip) 0, calc(100% - var(--block-right-tip)) 0, 100% 50%, calc(100% - var(--block-right-tip)) 100%, var(--block-left-tip) 100%, 0 50%);
+  pointer-events: none;
+}
+.workout-calendar__block-banner::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  bottom: 1px;
+  left: 1px;
+  width: var(--block-start-accent);
+  background: var(--block-accent);
+  pointer-events: none;
+}
+.workout-calendar__block-banner--active {
+  --block-base-fill: color-mix(in srgb, var(--_context-surface-raised) 72%, var(--color-chart-series-1));
+  --block-border: color-mix(in srgb, var(--_context-border-strong) 55%, var(--color-chart-series-1));
+}
+.workout-calendar__block-banner--past {
+  --block-base-fill: color-mix(in srgb, var(--_context-surface-raised) 90%, var(--_context-content-muted));
+  --block-border: color-mix(in srgb, var(--_context-border-strong) 85%, var(--_context-content-muted));
+  --block-accent: var(--_context-content-muted);
+}
+.workout-calendar__block-banner--continues-before { --block-left-tip: 9px; --block-start-accent: 0px; padding-left: calc(.35rem + 9px); }
+.workout-calendar__block-banner--continues-after { --block-right-tip: 9px; }
+.workout-calendar__block-banner > span { position: relative; z-index: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workout-calendar__block-banner:hover, .workout-calendar__block-banner:focus-visible { --block-fill: color-mix(in srgb, var(--block-base-fill) 70%, var(--_context-hover)); }
+.workout-calendar__day--block .workout-calendar__events { margin-top: 1.5rem; }
+
 .workout-calendar__weekday {
   padding: 0.65rem 0.35rem;
   color: var(--_context-content-muted);

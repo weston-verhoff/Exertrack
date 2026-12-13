@@ -25,6 +25,9 @@ import {
 } from '../components/LoadingSkeletons';
 import { SwitchField } from '../components/SwitchField';
 import { WeightTrackingSection } from '../components/WeightTrackingSection';
+import { TrainingBlocksFeature } from '../components/TrainingBlocksFeature';
+import { fetchTrainingBlocks } from '../services/trainingBlockService';
+import { TrainingBlock } from '../utils/trainingBlocks';
 import { TagNameDialog } from '../components/TagNameDialog';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -124,6 +127,9 @@ const SECTION_LINKS = [
 export default function AccountPage() {
   const { user, userId, loading: authLoading, signOut } = useAuth();
   const [workouts, setWorkouts] = useState<WorkoutDetailSummary[]>([]);
+  const [trainingBlocks, setTrainingBlocks] = useState<TrainingBlock[]>([]);
+  const [blockError, setBlockError] = useState<string | null>(null);
+  const [blocksLoading, setBlocksLoading] = useState(true);
   const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
   const [customExercises, setCustomExercises] = useState<CustomExercise[]>([]);
   const [templateTags, setTemplateTags] = useState<TemplateTag[]>([]);
@@ -228,6 +234,16 @@ export default function AccountPage() {
     setTemplateTags(tagsResult.data ?? []);
     setLoading(false);
   }, []);
+
+  const refreshBlocks = useCallback(async () => {
+    if (!userId) return;
+    const result = await fetchTrainingBlocks(userId);
+    if (result.error) setBlockError(result.error);
+    else { setBlockError(null); setTrainingBlocks(result.data ?? []); }
+    setBlocksLoading(false);
+  }, [userId]);
+
+  useEffect(() => { void refreshBlocks(); }, [refreshBlocks]);
 
   useEffect(() => {
     if (user) setSettings(getAccountSettings(user));
@@ -532,6 +548,9 @@ export default function AccountPage() {
         </aside>
 
         <main className="account-content">
+          {blockError && <section className="account-section" role="alert">Training blocks could not be loaded: {blockError}</section>}
+          {userId && blocksLoading && <section className="account-section" role="status">Loading training blocks…</section>}
+          {userId && !blocksLoading && !blockError && <TrainingBlocksFeature userId={userId} weightSystem={settings.weightSystem} blocks={trainingBlocks} onRefresh={refreshBlocks} workouts={workouts} entry />}
           <section id="recent-workouts" className="account-section">
             <h2>Recent Workouts</h2>
             {loading ? (
@@ -608,6 +627,7 @@ export default function AccountPage() {
               userId={userId}
               weightSystem={settings.weightSystem}
               theme={settings.theme}
+              blocks={trainingBlocks}
             />
           )}
 

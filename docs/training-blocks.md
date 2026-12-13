@@ -1,0 +1,11 @@
+# Training blocks
+
+Apply `20261213054107_training_blocks.sql` before using this feature. The migration adds user-owned blocks and trajectory segments, read policies, transactional write functions, and an exclusion constraint that prevents inclusive date ranges from overlapping. The block stores template names alongside IDs so deleting or archiving a template does not erase historical context. The group selection is copied into the template snapshots when a block is saved.
+
+Block status is derived from the viewer's local calendar date. Weight values and rates are stored in kilograms. A plan begins with a manual weight or the latest 14-day EMA from measurements on or before its start date. Future blocks keep their anchor unset until their start date and an eligible measurement exist. Reset and rate changes create new segments; previous segments remain for historical review. A same-day replacement marks the older segment as superseded.
+
+Completed volume policy: only workouts marked completed enter analytics. For stored set rows, `completed: true` counts, `completed: false` does not, and a missing completion flag is treated as legacy completion. If a legacy normalized exercise has no set rows at all, its exercise-level set count or cardio duration is used. The 2026-09-21 migration backfilled preexisting set flags to `false`; that erased the distinction between unknown legacy completion and an explicitly skipped set for those rows. These rows are conservatively excluded from completed volume rather than counted without evidence. Historical volume for affected users may be understated until the data is reviewed or an explicit legacy marker is added.
+
+The block detail drawer and the Workout page's export options can export completed and planned workouts from a selected block's inclusive start date through its effective end date. Both use the Workout page's text export format, including workout notes, exercises, sets, and cardio segments. Canceled workouts are excluded. The filename includes the block name and date range.
+
+Database tests are in `supabase/tests/training_blocks_rls.test.sql`. They require a local Supabase/Postgres test instance. The connected project has the migration applied; the SQL test was not executed against production data.

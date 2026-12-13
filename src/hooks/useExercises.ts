@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase/client'
 
-export function useExercises() {
+export function useExercises(enabled = true) {
   const [exercises, setExercises] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
-  const fetchExercises = async () => {
+  const fetchExercises = useCallback(async () => {
     setLoading(true)
     const { data, error } = await supabase
       .from('exercises')
@@ -16,11 +16,11 @@ export function useExercises() {
     else setExercises(data || [])
 
     setLoading(false)
-  }
+  }, [])
 
   useEffect(() => {
-    fetchExercises()
-  }, [])
+    if (enabled) fetchExercises()
+  }, [enabled, fetchExercises])
 
 	const addExercise = (exercise: any) => {
     setExercises(prev => {

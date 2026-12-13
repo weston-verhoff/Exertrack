@@ -36,6 +36,7 @@ export interface WorkoutExerciseSummary {
 export interface WorkoutDetailSummary {
   id: string;
   date: string;
+  status?: string;
   template?: {
     name: string;
   } | null;
@@ -116,20 +117,21 @@ const WORKOUT_DETAIL_FIELDS = `
     notes,
     duration_seconds, distance_value, distance_unit, calories,
     exercise:exercise_id(name, target_muscle, exercise_type),
-    workout_sets(set_number, reps, weight, duration_seconds, distance_value, distance_unit, calories)
+    workout_sets(set_number, completed, reps, weight, duration_seconds, distance_value, distance_unit, calories)
   )
 `;
 
 const WORKOUT_ANALYTICS_FIELDS = `
   id,
   date,
+  status,
   workout_exercises (
     sets,
     reps,
     weight,
     duration_seconds, distance_value, distance_unit, calories,
     exercise:exercise_id(name, target_muscle, exercise_type),
-    workout_sets(set_number, reps, weight, duration_seconds, distance_value, distance_unit, calories)
+    workout_sets(set_number, completed, reps, weight, duration_seconds, distance_value, distance_unit, calories)
   )
 `;
 

@@ -3,6 +3,7 @@ import PastWorkouts from './past';
 import { fetchWorkoutOverview, fetchWorkoutsInDateRange, moveWorkouts } from '../services/workoutService';
 import { fetchWorkoutExportData } from '../services/workoutExportService';
 import { downloadTextFile } from '../utils/workoutExport';
+import { fetchTrainingBlocks } from '../services/trainingBlockService';
 
 const mockShowAlert = jest.fn();
 
@@ -54,6 +55,10 @@ jest.mock('../services/workoutExportService', () => ({
   fetchWorkoutExportData: jest.fn(),
 }));
 
+jest.mock('../services/trainingBlockService', () => ({
+  fetchTrainingBlocks: jest.fn(),
+}));
+
 jest.mock('../utils/workoutExport', () => ({
   ...jest.requireActual('../utils/workoutExport'),
   downloadTextFile: jest.fn(),
@@ -71,6 +76,7 @@ describe('PastWorkouts export actions', () => {
       error: null,
     });
     jest.mocked(fetchWorkoutsInDateRange).mockResolvedValue({ data: [], error: null });
+    jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [], error: null });
   });
 
   it('opens one export drawer with every supported range', async () => {
@@ -82,13 +88,41 @@ describe('PastWorkouts export actions', () => {
     const drawer = screen.getByText('Export workouts').closest('aside');
     expect(drawer).not.toBeNull();
     const drawerQueries = within(drawer!);
-    ['This week', 'Last 2 weeks', 'All workouts', 'Future workouts', 'Past workouts', 'Custom date range']
+    ['This week', 'Last 2 weeks', 'All workouts', 'Future workouts', 'Past workouts', 'Custom date range', 'Training block']
       .forEach(label => expect(drawerQueries.getByRole('radio', { name: label })).toBeInTheDocument());
 
     await waitFor(() => expect(fetchWorkoutOverview).toHaveBeenCalledWith({
       userId: 'user-1',
       includeTemplate: true,
     }));
+  });
+
+  it('exports planned workouts from a future training block', async () => {
+    jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [{
+      id: 'block-1', name: 'Future Phase', start_date: '2099-01-01', planned_end_date: '2099-02-01', effective_end_date: null,
+    }] as any, error: null });
+    const workout = (id: string, date: string, status: string, name: string) => ({
+      id, date, status, workout_exercises: [{ exercise: { name, exercise_type: 'strength' }, workout_sets: [] }],
+    });
+    jest.mocked(fetchWorkoutExportData).mockResolvedValue({ data: [
+      workout('planned', '2099-01-01', 'scheduled', 'Planned Curl'),
+      workout('after', '2099-02-02', 'scheduled', 'After Curl'),
+      workout('canceled', '2099-01-15', 'canceled', 'Canceled Curl'),
+    ] as any, error: null });
+    render(<PastWorkouts />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const drawer = within(screen.getByText('Export workouts').closest('aside')!);
+    fireEvent.click(drawer.getByRole('radio', { name: 'Training block' }));
+    await waitFor(() => expect(drawer.getByRole('option', { name: 'Future Phase (2099-01-01 – 2099-02-01)' })).toBeInTheDocument());
+    fireEvent.change(drawer.getByRole('combobox', { name: 'Training block' }), { target: { value: 'block-1' } });
+    fireEvent.click(drawer.getByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(downloadTextFile).toHaveBeenCalledTimes(1));
+    const exported = jest.mocked(downloadTextFile).mock.calls[0][0];
+    expect(exported.filename).toBe('iwynfitness-block-future-phase-2099-01-01-to-2099-02-01.txt');
+    expect(exported.content).toContain('Planned Curl');
+    expect(exported.content).not.toContain('After Curl');
+    expect(exported.content).not.toContain('Canceled Curl');
   });
 
   it('shows drawer progress and replaces export progress with a success alert', async () => {

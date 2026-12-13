@@ -9,6 +9,7 @@ import { WorkoutCardSkeletonGrid } from '../components/LoadingSkeletons'
 import { useAuth } from '../context/AuthContext'
 import { getAccountSettings } from '../services/accountService'
 import { fetchWorkoutExportData } from '../services/workoutExportService'
+import { fetchTrainingBlocks } from '../services/trainingBlockService'
 import {
   deleteWorkouts,
   fetchAllCompletedWorkouts,
@@ -19,6 +20,7 @@ import { confirmAndDeleteWorkout } from '../utils/workoutActions'
 import { useSystemAlerts } from '../context/SystemAlertContext'
 import {
   buildWorkoutExportFilename,
+  buildTrainingBlockExportFilename,
   downloadTextFile,
   filterWorkoutsForExport,
   formatWorkoutsAsText,
@@ -28,6 +30,7 @@ import { getWeekStartDateKey } from '../utils/accountMetrics'
 import { WorkoutCalendar } from '../components/WorkoutCalendar'
 import { WorkoutExportDrawer } from '../components/WorkoutExportDrawer'
 import { WorkoutImportDrawer } from '../components/WorkoutImportDrawer'
+import { effectiveEnd, TrainingBlock } from '../utils/trainingBlocks'
 
 const EXPORT_MESSAGES: Record<WorkoutExportScope, { exporting: string; exported: string }> = {
   all: {
@@ -54,6 +57,10 @@ const EXPORT_MESSAGES: Record<WorkoutExportScope, { exporting: string; exported:
     exporting: 'Exporting custom date range...',
     exported: 'Exported custom date range.',
   },
+  'training-block': {
+    exporting: 'Exporting training block workouts...',
+    exported: 'Exported training block workouts.',
+  },
   selected: {
     exporting: 'Exporting selected workouts...',
     exported: 'Exported selected workouts.',
@@ -69,6 +76,9 @@ export default function PastWorkouts() {
   const [completedTotalCount, setCompletedTotalCount] = useState<number>(0)
   const [exportingScope, setExportingScope] = useState<WorkoutExportScope | null>(null)
   const [exportDrawerOpen, setExportDrawerOpen] = useState(false)
+  const [trainingBlocks, setTrainingBlocks] = useState<TrainingBlock[]>([])
+  const [blocksLoading, setBlocksLoading] = useState(false)
+  const [blocksError, setBlocksError] = useState('')
   const [importDrawerOpen, setImportDrawerOpen] = useState(false)
 	const { user, userId, loading: authLoading } = useAuth()
 	const { showAlert } = useSystemAlerts()
@@ -111,6 +121,25 @@ export default function PastWorkouts() {
 
     fetchWorkouts()
   }, [authLoading, userId])
+
+  useEffect(() => {
+    if (!exportDrawerOpen || !userId) return
+    let mounted = true
+    setBlocksLoading(true)
+    setBlocksError('')
+    fetchTrainingBlocks(userId).then(result => {
+      if (!mounted) return
+      setTrainingBlocks(result.data ?? [])
+      setBlocksError(result.error ?? '')
+      setBlocksLoading(false)
+    }).catch(() => {
+      if (!mounted) return
+      setTrainingBlocks([])
+      setBlocksError('Training blocks could not be loaded.')
+      setBlocksLoading(false)
+    })
+    return () => { mounted = false }
+  }, [exportDrawerOpen, userId])
 
 	const deleteWorkout = async (id: string) => {
 		if (!userId) return
@@ -173,9 +202,14 @@ export default function PastWorkouts() {
 
   const exportWorkouts = async (
     scope: WorkoutExportScope,
-    options?: { range?: { startDate: string; endDate: string }; selectedIds?: string[] }
+    options?: { range?: { startDate: string; endDate: string }; selectedIds?: string[]; blockId?: string }
   ): Promise<boolean> => {
     if (!user || !userId || exportingScope) return false
+    const selectedBlock = scope === 'training-block' ? trainingBlocks.find(block => block.id === options?.blockId) : null
+    if (scope === 'training-block' && !selectedBlock) {
+      showAlert('Choose a training block to export.', { tone: 'error', replaceKey: 'workout-export' })
+      return false
+    }
 
     setExportingScope(scope)
     showAlert(EXPORT_MESSAGES[scope].exporting, {
@@ -203,8 +237,8 @@ export default function PastWorkouts() {
           getAccountSettings(user).startOfWeek,
           exportDate
         ),
-        startDate: options?.range?.startDate,
-        endDate: options?.range?.endDate,
+        startDate: selectedBlock?.start_date ?? options?.range?.startDate,
+        endDate: selectedBlock ? effectiveEnd(selectedBlock) : options?.range?.endDate,
         selectedIds: options?.selectedIds,
       })
 
@@ -218,7 +252,7 @@ export default function PastWorkouts() {
 
       downloadTextFile({
         content: formatWorkoutsAsText(filteredWorkouts),
-        filename: buildWorkoutExportFilename(scope, exportDate, options?.range),
+        filename: selectedBlock ? buildTrainingBlockExportFilename(selectedBlock) : buildWorkoutExportFilename(scope, exportDate, options?.range),
       })
       showAlert(EXPORT_MESSAGES[scope].exported, {
         tone: 'success',
@@ -393,7 +427,10 @@ export default function PastWorkouts() {
 			<WorkoutExportDrawer
 				isOpen={exportDrawerOpen}
 				onClose={() => setExportDrawerOpen(false)}
-				onExport={(scope, range) => exportWorkouts(scope, { range })}
+				onExport={(scope, range, blockId) => exportWorkouts(scope, { range, blockId })}
+				blocks={trainingBlocks}
+				blocksLoading={blocksLoading}
+				blocksError={blocksError}
 			/>
 			</div>
     </Layout>
