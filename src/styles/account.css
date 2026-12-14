@@ -176,20 +176,29 @@
   font-weight: 700;
 }
 
-.account-section__heading select,
+.account-analytics-controls select,
 .exercise-editor select {
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--_context-border-subtle);
 }
 
 .account-chart {
-  height: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 430px;
   padding: 1.25rem;
   border: 1px solid var(--_context-border);
   background-color: var(--_context-surface);
   color: var(--_context-content);
   border-radius: 12px;
   box-shadow: 0 8px 20px var(--shadow-subtle);
+}
+
+.account-chart__plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .account-chart p {
@@ -218,17 +227,10 @@
 
 .account-analytics-controls {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: flex-end;
-  gap: 1rem;
-  margin-bottom: 0.25rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
-}
-
-.account-section__heading .account-analytics-controls label {
-  display: grid;
-  align-items: stretch;
-  gap: 0.35rem;
 }
 
 .account-analytics-controls select {
@@ -241,11 +243,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.account-chart-period legend {
-  margin-bottom: 0.35rem;
-  font-weight: 700;
 }
 
 .weight-editor,
@@ -597,7 +594,7 @@
   }
 
   .account-chart {
-    height: 300px;
+    height: 350px;
     padding: 0.75rem;
   }
 

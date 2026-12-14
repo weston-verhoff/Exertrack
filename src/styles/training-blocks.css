@@ -8,7 +8,7 @@
 .training-block-card__body { padding: 1.2rem; }
 .training-block-card h2 { margin: .3rem 0; }
 .training-block-card p { margin: .4rem 0 .8rem; color: var(--_context-content-muted); }
-.training-block-card details { margin: .8rem 0; border-top: 1px solid var(--_context-border); border-bottom: 1px solid var(--_context-border); padding: .65rem 0; }
+.training-block-card__metrics { border-top: 1px solid var(--_context-border); border-bottom: 1px solid var(--_context-border); padding: .65rem 1.2rem; }
 .training-block-card summary { cursor: pointer; font-weight: 700; }
 .training-block__eyebrow { font-size: .8rem; font-weight: 700; color: var(--_context-content-muted); text-transform: uppercase; letter-spacing: .04em; }
 .training-block__actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }

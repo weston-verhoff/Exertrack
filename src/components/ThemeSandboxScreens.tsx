@@ -48,7 +48,7 @@ function AnalyticsPreview({ theme, paletteRevision }: { theme: AppTheme; palette
   }, [theme, paletteRevision]);
   return <article className="sandbox-panel color-context color-context--raised">
     <h3>Analytics · production Chart.js renderer</h3><p>Hover or tap points to inspect the tooltip; use the legend to toggle series.</p>
-    <div style={{ height: 300 }}><Line plugins={[themeChartPlugin]} data={{ labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], datasets: [1, 2, 3].map((series, index) => ({ label: ['Strength sets', 'Cardio segments', 'Trend'][index], data: [3, 5, 4, 7, 6, 9, 8].map(value => value + index * 3), borderColor: colors[index * 2], backgroundColor: colors[index * 2 + 1], fill: false, borderDash: index === 2 ? [6, 4] : [], pointStyle: index === 1 ? 'triangle' : 'circle', tension: 0.3 })) }} options={{ responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false } }} /></div>
+    <div style={{ height: 300 }}><Line plugins={[themeChartPlugin]} data={{ labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], datasets: [1, 2, 3].map((series, index) => ({ label: ['Strength sets', 'Cardio segments', 'Trend'][index], data: [3, 5, 4, 7, 6, 9, 8].map(value => value + index * 3), borderColor: colors[index * 2], backgroundColor: colors[index * 2 + 1], fill: false, borderDash: index === 2 ? [6, 4] : [], pointStyle: index === 1 ? 'triangle' : 'circle', tension: 0.3 })) }} options={{ responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' } } }} /></div>
   </article>;
 }
 

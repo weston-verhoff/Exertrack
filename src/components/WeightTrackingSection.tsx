@@ -340,45 +340,47 @@ export function WeightTrackingSection({
         aria-label="Body weight chart"
         role="group"
       >
-        {loading ? (
-          <ChartSkeleton />
-        ) : loadError ? (
-          <p>{loadError}</p>
-        ) : entries.length || blocks.some(block => block.segments.length > 0) ? (
-          <Line plugins={[themeChartPlugin]}
-            data={chartData}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: {
-                legend: { display: true },
-                tooltip: {
-                  callbacks: {
-                    title: (items) => {
-                      const day = items[0]?.parsed.x;
-                      return typeof day === 'number' ? formatChartDay(day) : '';
+        <div className="account-chart__plot">
+          {loading ? (
+            <ChartSkeleton />
+          ) : loadError ? (
+            <p>{loadError}</p>
+          ) : entries.length || blocks.some(block => block.segments.length > 0) ? (
+            <Line plugins={[themeChartPlugin]}
+              data={chartData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { display: true, position: 'bottom' },
+                  tooltip: {
+                    callbacks: {
+                      title: (items) => {
+                        const day = items[0]?.parsed.x;
+                        return typeof day === 'number' ? formatChartDay(day) : '';
+                      },
                     },
                   },
                 },
-              },
-              scales: {
-                x: {
-                  type: 'linear',
-                  ticks: {
-                    precision: 0,
-                    callback: (value) => formatChartDay(Number(value)),
+                scales: {
+                  x: {
+                    type: 'linear',
+                    ticks: {
+                      precision: 0,
+                      callback: (value) => formatChartDay(Number(value)),
+                    },
+                  },
+                  y: {
+                    beginAtZero: false,
+                    title: { display: true, text: unit },
                   },
                 },
-                y: {
-                  beginAtZero: false,
-                  title: { display: true, text: unit },
-                },
-              },
-            }}
-          />
-        ) : (
-          <p>No weigh-ins yet.</p>
-        )}
+              }}
+            />
+          ) : (
+            <p>No weigh-ins yet.</p>
+          )}
+        </div>
       </div>
       {activeBlock && plannedTrend !== null && <div className="weight-tracking__plan-feedback" aria-label="Training block weight plan" role="group">
         <strong>{activeBlock.name} weight plan</strong>

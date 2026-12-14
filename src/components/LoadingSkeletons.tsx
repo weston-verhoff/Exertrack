@@ -64,15 +64,15 @@ export function ChartSkeleton() {
       aria-label="Loading strength sets chart"
       aria-busy="true"
     >
-      <div className="chart-skeleton__legend">
-        <span className="skeleton-block skeleton-block--legend skeleton-pulse" />
-      </div>
       <div className="chart-skeleton__plot">
         <span className="chart-skeleton__grid-line" />
         <span className="chart-skeleton__grid-line" />
         <span className="chart-skeleton__grid-line" />
         <span className="chart-skeleton__grid-line" />
         <span className="chart-skeleton__series skeleton-pulse" />
+      </div>
+      <div className="chart-skeleton__legend">
+        <span className="skeleton-block skeleton-block--legend skeleton-pulse" />
       </div>
     </div>
   );

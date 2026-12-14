@@ -215,13 +215,13 @@ export function TrainingBlocksFeature({ userId, weightSystem, blocks, onRefresh,
         <div className="training-block-card__progress" role="progressbar" aria-label="Block time elapsed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={blockProgress(active, today)}><span style={{ width: `${blockProgress(active, today)}%` }} /></div>
         <div className="training-block-card__body"><span className="training-block__eyebrow">Active training block · {phaseLabels[active.phase]}</span><h2>{active.name}</h2>
           <p>{dateLabel(active.start_date)} – {dateLabel(active.planned_end_date)} · Week {Math.ceil((daysBetween(active.start_date, today) + 1) / 7)} of {Math.ceil((daysBetween(active.start_date, active.planned_end_date) + 1) / 7)} · {blockProgress(active, today)}% elapsed</p>
-          <details><summary>Block metrics</summary><BlockMetrics block={active} entries={entries} weightSystem={weightSystem} workouts={workouts} />
-            {active.priority_muscles.length > 0 && <p>Priority muscles: {active.priority_muscles.join(', ')}</p>}
-            {active.template_snapshots.length > 0 && <p>Templates: {active.template_snapshots.map(item => item.name).join(', ')}</p>}
-          </details>
           {upcoming[0] && <p className="training-block-card__next">Next: {upcoming[0].name} · {dateLabel(upcoming[0].start_date)}</p>}
           <div className="training-block__actions"><WorkoutButton label="Edit Block" onClick={() => openEditor(active)} /><WorkoutButton label="Plan a New Block" variant="secondary" onClick={() => openEditor(undefined, addDays(active.planned_end_date, 1))} /><WorkoutButton label="View All Blocks" variant="quiet" onClick={() => { setSelectedId(null); setDrawerOpen(true); }} /></div>
         </div>
+        <details className="training-block-card__metrics"><summary>Block metrics</summary><BlockMetrics block={active} entries={entries} weightSystem={weightSystem} workouts={workouts} />
+          {active.priority_muscles.length > 0 && <p>Priority muscles: {active.priority_muscles.join(', ')}</p>}
+          {active.template_snapshots.length > 0 && <p>Templates: {active.template_snapshots.map(item => item.name).join(', ')}</p>}
+        </details>
       </article> : <div className="training-block-entry__empty">
         {upcoming[0] && <button type="button" className="training-block-entry__preview" onClick={() => { setSelectedId(upcoming[0].id); setDrawerOpen(true); }}>Upcoming: <strong>{upcoming[0].name}</strong> starts {dateLabel(upcoming[0].start_date)}</button>}
         <WorkoutButton label={upcoming.length ? 'Plan a New Block' : 'Start New Block'} onClick={() => openEditor()} />

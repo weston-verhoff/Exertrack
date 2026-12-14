@@ -583,18 +583,14 @@ export default function AccountPage() {
           </section>
 
           <section id="training-analytics" className="account-section">
-            <div className="account-section__heading">
-              <h2>Analytics</h2>
+            <h2>Analytics</h2>
+            <div className="account-chart color-context color-context--raised" data-tone="workout" aria-label="Strength sets chart" role="group">
               <div className="account-analytics-controls">
-                <label>
-                  <span>Muscle group</span>
-                  <select value={selectedMuscle} onChange={event => setSelectedMuscle(event.target.value)}>
-                    <option value="all">All muscles</option>
-                    {muscleGroups.map(muscle => <option key={muscle} value={muscle}>{muscle}</option>)}
-                  </select>
-                </label>
-                <fieldset className="account-chart-period">
-                  <legend>Group by</legend>
+                <select aria-label="Muscle group" value={selectedMuscle} onChange={event => setSelectedMuscle(event.target.value)}>
+                  <option value="all">All muscles</option>
+                  {muscleGroups.map(muscle => <option key={muscle} value={muscle}>{muscle}</option>)}
+                </select>
+                <fieldset className="account-chart-period" aria-label="Group by">
                   <ResponsiveSegmentedControl
                     options={CHART_GRANULARITY_OPTIONS}
                     value={chartGranularity}
@@ -602,23 +598,23 @@ export default function AccountPage() {
                   />
                 </fieldset>
               </div>
-            </div>
-            <div className="account-chart color-context color-context--raised" data-tone="workout" aria-label="Strength sets chart" role="group">
-              {loading ? (
-                <ChartSkeleton />
-              ) : workouts.length ? (
-                <Line plugins={[themeChartPlugin]}
-                  data={chartData}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: true } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-                  }}
-                />
-              ) : (
-                <p>No completed workout data yet.</p>
-              )}
+              <div className="account-chart__plot">
+                {loading ? (
+                  <ChartSkeleton />
+                ) : workouts.length ? (
+                  <Line plugins={[themeChartPlugin]}
+                    data={chartData}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: { legend: { display: true, position: 'bottom' } },
+                      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                    }}
+                  />
+                ) : (
+                  <p>No completed workout data yet.</p>
+                )}
+              </div>
             </div>
           </section>
 
