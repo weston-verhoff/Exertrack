@@ -78,13 +78,23 @@ export function WorkoutProgressBanner({
                     <strong className="workout-progress__exercise-name" title={currentExerciseName}>{currentExerciseName}</strong>
                     <span className="workout-progress__set-number">Set {current.set.set_number}</span>
                     <span className="workout-progress__set-dots" role="img" aria-label={`${currentExerciseName}: ${dotDescription}`}>
-                      {currentExerciseSets.map((set) => (
-                        <span
-                          key={set.id ?? set.set_number}
-                          aria-hidden="true"
-                          className={`workout-progress__set-dot${set.completed ? ' workout-progress__set-dot--filled' : ''}${!set.completed && set.set_number === current.set.set_number ? ' workout-progress__set-dot--active' : ''}`}
-                        />
-                      ))}
+                      {currentExerciseSets.map((set) => {
+                        const isActive = !set.completed && set.set_number === current.set.set_number;
+                        return (
+                          <svg
+                            key={set.id ?? set.set_number}
+                            aria-hidden="true"
+                            focusable="false"
+                            viewBox="0 0 18 18"
+                            className={`workout-progress__set-dot${set.completed ? ' workout-progress__set-dot--filled' : ''}${isActive ? ' workout-progress__set-dot--active' : ''}`}
+                          >
+                            <circle className="workout-progress__set-dot-outer" cx="9" cy="9" r="7" />
+                            {(set.completed || isActive) && (
+                              <circle className="workout-progress__set-dot-inner" cx="9" cy="9" r="4" />
+                            )}
+                          </svg>
+                        );
+                      })}
                     </span>
                   </>
                 ) : <strong>No sets remaining</strong>}

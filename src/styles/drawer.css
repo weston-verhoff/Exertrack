@@ -496,29 +496,32 @@
 }
 
 .workout-progress__set-dot {
-  box-sizing: border-box;
-  display: grid;
-  flex: 0 0 0.7rem;
-  place-items: center;
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  display: block;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
 }
 
-.workout-progress__set-dot::after {
-  content: '';
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
+.workout-progress__set-dot-outer {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
 }
 
-.workout-progress__set-dot--filled::after {
-  background: currentColor;
+.workout-progress__set-dot--filled .workout-progress__set-dot-inner {
+  fill: currentColor;
 }
 
-.workout-progress__set-dot--active::after {
-  background: var(--color-interactive-primary);
+.workout-progress__set-dot--active {
+  flex-basis: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.workout-progress__set-dot--active .workout-progress__set-dot-inner {
+  fill: none;
+  stroke: var(--color-interactive-primary);
+  stroke-width: 1.5;
 }
 
 .workout-progress__metrics {
