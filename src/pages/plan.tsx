@@ -17,7 +17,6 @@ import { CSS } from '@dnd-kit/utilities';
 import { useExercises } from '../hooks/useExercises';
 import { ImportTemplate, useTemplates } from '../hooks/useTemplates';
 import { supabase } from '../supabase/client';
-import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { getAccountSettings } from '../services/accountService';
 import { Drawer } from '../components/Drawer';
@@ -687,8 +686,7 @@ export default function PlanSession() {
 
   return (
     <div className="plan-page">
-      <Layout padded={false} maxWidth="xl">
-        <div className="plan-hero">
+        <div className="plan-hero color-context color-context--raised">
           <div className="plan-title">
             <h1>Plan your lift</h1>
             <p><em>Better planning. Better workouts. Better results.</em></p>
@@ -805,7 +803,6 @@ export default function PlanSession() {
 
 
         </div>
-      </Layout>
 			<Drawer isOpen={importDrawerOpen} onClose={closeImportDrawer} width={560} tone="library" panelClassName="template-import-panel" contentClassName="template-import-drawer">
         <section role="dialog" aria-modal="true" aria-labelledby={showTemplateGroup ? 'template-import-group-title' : 'template-import-title'}>
           <div

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import '../styles/workout.css' // ✅ Import your CSS file
-import { Layout } from '../components/Layout';
 import { Workout, WorkoutExercise } from '../types/workout';
 import { WorkoutDetails, WorkoutSaveOptions } from '../components/WorkoutDetails'
 import { useAuth } from '../context/AuthContext';
@@ -113,7 +112,7 @@ const handleDeleteWorkout = async () => {
 };
 
 return (
-	<Layout padded maxWidth="xl" scrollable>
+	<div className="workout-details-page color-context color-context--raised">
 	<h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
 	  <TrendingUp aria-hidden="true" size={28} /> Workout Details
 	</h1>
@@ -139,6 +138,6 @@ onSave={saveUpdates}
 	onDelete={handleDeleteWorkout}
 	onExercisesChange={setEditedExercises}
 />
-    </Layout>
+    </div>
   )
 }

@@ -19,7 +19,6 @@ jest.mock('../hooks/useExercises', () => ({ useExercises: jest.fn() }));
 jest.mock('../hooks/useTemplates', () => ({ useTemplates: jest.fn() }));
 jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../context/SystemAlertContext', () => ({ useSystemAlerts: jest.fn() }));
-jest.mock('../components/Layout', () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 jest.mock('../services/workoutService', () => ({
   createWorkoutFromBuilder: jest.fn(),
   fetchTemplateBuilderExercises: jest.fn(),

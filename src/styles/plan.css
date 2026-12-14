@@ -12,14 +12,12 @@
   box-sizing: border-box;
 }
 
-.plan-page .layout {
+.plan-page .plan-hero {
   max-width: 1400px;
   width: 100%;
   background: var(--color-transparent);
-  box-shadow: none;
-  border: none;
-  margin: 0;
   padding: clamp(1rem, 2vw, 1.5rem);
+  box-sizing: border-box;
 }
 
 .plan-hero {
