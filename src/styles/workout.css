@@ -5,6 +5,12 @@
   margin: 4rem auto;
   padding: 1.5rem;
   box-sizing: border-box;
+  color: var(--color-on-canvas);
+}
+
+.workout-details-page .workout-details__header,
+.workout-details-page .workout-details__section {
+  color: var(--_context-content);
 }
 
 .exercise-item strong {

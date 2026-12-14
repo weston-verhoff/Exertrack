@@ -112,7 +112,7 @@ const handleDeleteWorkout = async () => {
 };
 
 return (
-	<div className="workout-details-page color-context color-context--raised">
+	<div className="workout-details-page color-context color-context--raised color-context--no-surface">
 	<h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
 	  <TrendingUp aria-hidden="true" size={28} /> Workout Details
 	</h1>

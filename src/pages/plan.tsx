@@ -686,7 +686,7 @@ export default function PlanSession() {
 
   return (
     <div className="plan-page">
-        <div className="plan-hero color-context color-context--raised">
+        <div className="plan-hero color-context color-context--raised color-context--no-surface">
           <div className="plan-title">
             <h1>Plan your lift</h1>
             <p><em>Better planning. Better workouts. Better results.</em></p>

@@ -15,7 +15,8 @@
 .plan-page .plan-hero {
   max-width: 1400px;
   width: 100%;
-  background: var(--color-transparent);
+  background: transparent;
+  color: var(--color-on-canvas);
   padding: clamp(1rem, 2vw, 1.5rem);
   box-sizing: border-box;
 }
@@ -30,12 +31,12 @@
   margin: 0;
   font-size: 2.4rem;
   font-family: var(--font-headline);
-  color: var(--_context-content);
+  color: var(--color-on-canvas);
 }
 
 .plan-title p {
   margin: 0.25rem 0 0;
-  color: var(--_context-content);
+  color: var(--color-on-canvas);
 }
 
 .plan-grid {
