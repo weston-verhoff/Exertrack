@@ -38,7 +38,7 @@ it('keeps execution focused on current values and persists edits before completi
   await waitFor(() => expect(updateWorkoutSetPerformance).toHaveBeenCalledWith('set-1', { weight: 105 }));
   await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true }));
   expect(screen.getByRole('button', { name: 'Mark incomplete set 1' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'All sets handled' })).toBeDisabled();
+  expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeEnabled();
 });
 
 it('labels the reps input in uppercase without planning references', async () => {
@@ -111,16 +111,35 @@ it('skips to the next set and completes sets with the shared control', async () 
   expect(await screen.findByRole('heading', { name: 'Bench Press' })).toBeInTheDocument();
   expect(screen.getByRole('spinbutton', { name: 'Set 1 weight' }).closest('.active-workout__set')).toHaveAttribute('aria-current', 'step');
   fireEvent.click(screen.getByRole('button', { name: 'Skip set' }));
-  expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuenow', '0');
+  expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuenow', '50');
   expect(screen.getByRole('spinbutton', { name: 'Set 2 weight' }).closest('.active-workout__set')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByText('Skipped')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
   await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-2', completed: true }));
+  expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuenow', '100');
+  expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeEnabled();
   fireEvent.focus(screen.getByRole('spinbutton', { name: 'Set 1 reps' }));
   expect(screen.getByRole('spinbutton', { name: 'Set 1 weight' }).closest('.active-workout__set')).not.toHaveAttribute('aria-current');
   fireEvent.click(screen.getByRole('button', { name: 'Mark completed set 1' }));
   await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'All sets handled' })).toBeDisabled());
+  await waitFor(() => expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeEnabled());
+});
+
+it('finishes from the banner when the remaining set was skipped', async () => {
+  const onFinished = jest.fn();
+  render(<ActiveWorkoutView workoutId="workout-1" embedded onFinished={onFinished} />);
+  await screen.findByRole('heading', { name: 'Bench Press' });
+  fireEvent.click(screen.getByRole('button', { name: 'Skip set' }));
+
+  const banner = within(screen.getByRole('region', { name: 'Workout progress' }));
+  expect(banner.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+  expect(banner.getByRole('button', { name: 'Finish Workout' })).toBeEnabled();
+  expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
+  fireEvent.click(banner.getByRole('button', { name: 'Finish Workout' }));
+
+  await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalledWith({ workoutId: 'workout-1', userId: 'user-1', status: 'completed' }));
+  expect(onFinished).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed', workout_exercises: [expect.objectContaining({ workout_sets: [expect.objectContaining({ completed: false })] })] }));
+  expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
 });
 
 it('keeps the summary on the current set while editing a different set', async () => {
@@ -167,10 +186,10 @@ it('updates progress when a set is added or removed and pauses without completin
   expect(await screen.findByRole('heading', { name: 'Bench Press' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Add set' }));
   await waitFor(() => expect(insertWorkoutSet).toHaveBeenCalledWith(expect.objectContaining({ workoutExerciseId: 'entry-1', setNumber: 2 })));
-  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuetext', '0 of 2 sets complete'));
+  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuetext', '0 of 2 sets handled'));
   fireEvent.click(screen.getByRole('button', { name: 'Remove set 2' }));
   await waitFor(() => expect(deleteWorkoutSet).toHaveBeenCalledWith({ setId: 'set-3' }));
-  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuetext', '0 of 1 sets complete'));
+  await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Workout completion' })).toHaveAttribute('aria-valuetext', '0 of 1 sets handled'));
   fireEvent.click(screen.getByRole('button', { name: 'Pause Workout' }));
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1'));
   expect(updateWorkoutStatus).not.toHaveBeenCalled();
@@ -207,17 +226,14 @@ it('waits for a pending performance save before pausing', async () => {
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1'));
 });
 
-it('confirms before finishing with incomplete sets', async () => {
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+it('finishes without a warning when sets are incomplete', async () => {
+  const confirm = jest.spyOn(window, 'confirm');
   try {
     render(<ActiveWorkout />);
     await screen.findByRole('heading', { name: 'Bench Press' });
     fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
-    expect(confirm).toHaveBeenCalledWith('1 set is incomplete. Finish workout anyway?');
-    expect(updateWorkoutStatus).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Workout' }));
     await waitFor(() => expect(updateWorkoutStatus).toHaveBeenCalledWith({ workoutId: 'workout-1', userId: 'user-1', status: 'completed' }));
+    expect(confirm).not.toHaveBeenCalled();
   } finally {
     confirm.mockRestore();
   }

@@ -545,11 +545,12 @@ describe('WorkoutDetails progress banner', () => {
     const drawer = render(<StatefulDetails initial={[strengthExercise]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip set' }));
-    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeEnabled();
     expect(updateWorkoutSetCompletion).not.toHaveBeenCalled();
     drawer.unmount();
     render(<StatefulDetails initial={[strengthExercise]} />);
-    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByRole('button', { name: 'Finish Workout' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Restore set 1' }));
     expect(screen.getByRole('button', { name: 'Set Complete' })).toBeInTheDocument();
   });

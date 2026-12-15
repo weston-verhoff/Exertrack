@@ -75,7 +75,7 @@ export function ActiveWorkoutView({ workoutId: id, embedded = false, onLeave, on
 
   const exercises = useMemo(() => [...(workout?.workout_exercises ?? [])].sort((a,b) => a.order - b.order), [workout]);
   const total = exercises.reduce((sum, ex) => sum + ex.workout_sets.length, 0);
-  const done = exercises.reduce((sum, ex) => sum + ex.workout_sets.filter(set => set.completed).length, 0);
+  const handled = exercises.reduce((sum, ex) => sum + ex.workout_sets.filter(set => set.completed || Boolean(set.id && skippedSetIds.includes(set.id))).length, 0);
 
   const patchSet = (exerciseId: string, setId: string, changes: Partial<WorkoutSet>) => {
     setWorkout(prev => prev ? { ...prev, workout_exercises: prev.workout_exercises.map(ex => ex.id === exerciseId ? { ...ex, workout_sets: ex.workout_sets.map(set => set.id === setId ? { ...set, ...changes } : set) } : ex) } : prev);
@@ -144,7 +144,6 @@ export function ActiveWorkoutView({ workoutId: id, embedded = false, onLeave, on
   };
   const finish = async () => {
     if (!workout || !userId || busy) return;
-    if (done < total && !window.confirm(`${total - done} ${total - done === 1 ? 'set is' : 'sets are'} incomplete. Finish workout anyway?`)) return;
     setBusy(true);
     await Promise.all(Array.from(queues.current.values()));
     const result = await updateWorkoutStatus({ workoutId: workout.id, userId, status: 'completed' });
@@ -189,9 +188,9 @@ export function ActiveWorkoutView({ workoutId: id, embedded = false, onLeave, on
     <WorkoutProgressBanner
       exercises={exercises} active completed={false} current={activeSet} skippedSetIds={skippedSetIds}
       weightUnit={weightUnit} busy={busy || completingSetId !== null}
-      showMarkAllComplete={false} finishInBanner={false} progressCountsSkipped={false} completeActionLabel="Complete Set"
+      showMarkAllComplete={false} completeActionLabel="Complete Set"
       onStart={() => {}} onSetComplete={() => { if (activeSet) void completeSet(activeSet.exercise, activeSet.set); }}
-      onSkipSet={skipSet} onMarkAllComplete={() => {}} onFinish={() => {}}
+      onSkipSet={skipSet} onMarkAllComplete={() => {}} onFinish={() => { void finish(); }}
     />
     <section className="active-workout__exercise-list" aria-label="Exercises">
       {exercises.length === 0 && <p>No exercises in this workout.</p>}
@@ -221,7 +220,7 @@ export function ActiveWorkoutView({ workoutId: id, embedded = false, onLeave, on
       })}
     </section>
     <details className="active-workout__notes"><summary>Workout notes{workout.notes ? ' · added' : ''}</summary><WorkoutNotesEditor value={workout.notes} onChange={notes => { setWorkout(prev => prev ? { ...prev, notes } : prev); if (userId) void enqueue('notes', async () => { const result = await updateWorkoutNotes(workout.id, userId, notes); if (result.error) showAlert(result.error, { tone: 'error' }); }); }} /></details>
-    <footer className="active-workout__footer"><button type="button" onClick={() => { void leave(); }}>Pause Workout</button><button type="button" className="active-workout__finish" onClick={() => { void finish(); }} disabled={busy || completingSetId !== null}>Finish Workout</button></footer>
+    <footer className="active-workout__footer"><button type="button" onClick={() => { void leave(); }}>Pause Workout</button>{(handled < total || total === 0) && <button type="button" className="active-workout__finish" onClick={() => { void finish(); }} disabled={busy || completingSetId !== null}>Finish Workout</button>}</footer>
   </div>;
 }
 

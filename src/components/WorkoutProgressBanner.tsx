@@ -93,7 +93,8 @@ export function WorkoutProgressBanner({
   const sets = ordered.flatMap((exercise) => exercise.workout_sets);
   const handledCount = ordered.reduce((count, exercise) => count + exercise.workout_sets.filter((set) => set.completed || (set.id && skippedSetIds.includes(set.id))).length, 0);
   const completedCount = sets.filter(set => set.completed).length;
-  const allComplete = handledCount === sets.length;
+  const allHandled = handledCount === sets.length;
+  const canFinish = allHandled && sets.length > 0;
   const progressCount = progressCountsSkipped ? handledCount : completedCount;
   const percent = sets.length ? Math.round((progressCount / sets.length) * 100) : 0;
   const currentExerciseName = current?.exercise.exercise?.name ?? 'Unknown exercise';
@@ -120,7 +121,7 @@ export function WorkoutProgressBanner({
           <div className="workout-progress__body">
             <div className="workout-progress__main">
               <div className="workout-progress__next" aria-live="polite">
-                {allComplete ? <strong>All sets handled</strong> : current ? (
+                {allHandled ? <strong>All sets handled</strong> : current ? (
                   <>
                     <strong className="workout-progress__exercise-name" title={currentExerciseName}>{currentExerciseName}</strong>
                     <span className="workout-progress__set-number">Set {current.set.set_number}</span>
@@ -146,7 +147,7 @@ export function WorkoutProgressBanner({
                   </>
                 ) : <strong>No sets remaining</strong>}
               </div>
-              {current && !allComplete && (
+              {current && !allHandled && (
                 <>
                   <div className="workout-progress__metrics">
                     {setMetrics(current.exercise, current.set, weightUnit).map((metric) => (
@@ -158,13 +159,13 @@ export function WorkoutProgressBanner({
                 </>
               )}
               <div className="workout-progress__links">
-                {!allComplete && <button type="button" onClick={onSkipSet} disabled={busy}>Skip set</button>}
-                {showMarkAllComplete && <button type="button" onClick={onMarkAllComplete} title="Complete remaining sets for this exercise" disabled={busy || allComplete || sets.length === 0}>Mark All Complete</button>}
+                {!allHandled && <button type="button" onClick={onSkipSet} disabled={busy}>Skip set</button>}
+                {showMarkAllComplete && <button type="button" onClick={onMarkAllComplete} title="Complete remaining sets for this exercise" disabled={busy || allHandled || sets.length === 0}>Mark All Complete</button>}
               </div>
             </div>
-            <button className="workout-progress__primary" type="button" onClick={allComplete ? onFinish : onSetComplete} disabled={busy || (!allComplete && !current) || (allComplete && !finishInBanner)}>
+            <button className="workout-progress__primary" type="button" onClick={canFinish ? onFinish : onSetComplete} disabled={busy || (!canFinish && !current) || (canFinish && !finishInBanner)}>
               <Check aria-hidden="true" size={28} />
-              <span>{allComplete ? finishInBanner ? 'Finish Workout' : 'All sets handled' : completeActionLabel}</span>
+              <span>{canFinish ? finishInBanner ? 'Finish Workout' : 'All sets handled' : completeActionLabel}</span>
             </button>
           </div>
         </>
