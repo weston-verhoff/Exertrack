@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ComponentTone } from '../utils/componentTone';
-import { saveWorkout } from '../services/workoutService';
+import { fetchWorkoutById, saveWorkout } from '../services/workoutService';
 import { Workout } from '../types/workout';
 import { useAuth } from '../context/AuthContext';
 import { Drawer } from './Drawer';
-import { WorkoutDetails } from './WorkoutDetails';
+import { WorkoutManagement } from './WorkoutManagement';
+import { ActiveWorkoutView } from '../pages/active_workout';
 
 interface Props {
   workout: Workout;
@@ -37,6 +38,19 @@ export function WorkoutDetailsDrawer({
   const [localStatus, setLocalStatus] = useState(workout.status);
   const [editedExercises, setEditedExercises] = useState(() => cloneExercises(workout));
   const [isSaving, setIsSaving] = useState(false);
+  const [executionOpen, setExecutionOpen] = useState(() => isOpen && workout.status?.trim().toLowerCase() === 'in_progress');
+  const previousOpen = useRef(isOpen);
+  const previousWorkoutId = useRef(workout.id);
+
+  useEffect(() => {
+    if (isOpen && (!previousOpen.current || previousWorkoutId.current !== workout.id)) {
+      setExecutionOpen(workout.status?.trim().toLowerCase() === 'in_progress');
+    } else if (!isOpen) {
+      setExecutionOpen(false);
+    }
+    previousOpen.current = isOpen;
+    previousWorkoutId.current = workout.id;
+  }, [isOpen, workout.id, workout.status]);
 
   useEffect(() => {
     setEditedDate(workout.date);
@@ -48,7 +62,23 @@ export function WorkoutDetailsDrawer({
     setEditedNotes(workout.notes ?? '');
   }, [workout.id, workout.notes, isOpen]);
 
+  const applyWorkout = (updated: Workout) => {
+    setEditedDate(updated.date);
+    setEditedNotes(updated.notes ?? '');
+    setLocalStatus(updated.status);
+    setEditedExercises(cloneExercises(updated));
+    onWorkoutUpdated(updated);
+  };
+
+  const refreshWorkout = async () => {
+    if (!userId) return;
+    const result = await fetchWorkoutById({ workoutId: workout.id, userId });
+    if (result.data) applyWorkout(result.data);
+  };
+
   const resetAndClose = () => {
+    if (executionOpen) void refreshWorkout();
+    setExecutionOpen(false);
     setEditedDate(workout.date);
     setEditedNotes(workout.notes ?? '');
     setLocalStatus(workout.status);
@@ -57,30 +87,28 @@ export function WorkoutDetailsDrawer({
   };
 
   return (
-    <Drawer isOpen={isOpen} onClose={resetAndClose} width={520} tone={tone}>
-      <WorkoutDetails
+    <Drawer isOpen={isOpen} onClose={resetAndClose} width={520} tone={tone} showCloseButton={!executionOpen}>
+      {executionOpen ? <ActiveWorkoutView
+        workoutId={workout.id}
+        embedded
+        onLeave={() => { void refreshWorkout(); setExecutionOpen(false); }}
+        onClose={resetAndClose}
+        onFinished={updated => { applyWorkout(updated); setExecutionOpen(false); }}
+      /> : <WorkoutManagement
         workoutId={workout.id}
         date={editedDate}
         notes={editedNotes}
-        status={localStatus}
+        status={workout.status?.trim().toLowerCase() === 'completed' ? 'completed' : localStatus}
         exercises={editedExercises}
         onClose={resetAndClose}
+        onStartExecution={() => setExecutionOpen(true)}
         onDateChange={setEditedDate}
         onNotesChange={setEditedNotes}
         onStatusChange={status => {
           setLocalStatus(status);
           onStatusChange(workout.id, status);
         }}
-        onExercisesChange={setEditedExercises}
-        onPersistedExercisesChange={persistedExercises => {
-          setEditedExercises(persistedExercises);
-          onWorkoutUpdated({
-            ...workout,
-            date: editedDate,
-            status: localStatus,
-            workout_exercises: persistedExercises,
-          });
-        }}
+        onOtherWorkoutStatusChange={onStatusChange}
         isSaving={isSaving}
         onSave={async () => {
           setIsSaving(true);
@@ -117,7 +145,7 @@ export function WorkoutDetailsDrawer({
           onDelete(workout.id);
           resetAndClose();
         }}
-      />
+      />}
     </Drawer>
   );
 }

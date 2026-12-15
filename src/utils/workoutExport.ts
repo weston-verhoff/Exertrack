@@ -2,7 +2,7 @@ import { ExportWorkout } from '../services/workoutExportService';
 import { WorkoutSet } from '../types/workout';
 import { formatDuration, paceSecondsPerUnit, speedPerHour } from './cardio';
 import { workoutNotesToText } from './workoutNotes';
-import { effectiveEnd, TrainingBlock } from './trainingBlocks';
+import { addDays, effectiveEnd, TrainingBlock } from './trainingBlocks';
 
 export type WorkoutExportScope = 'all' | 'past' | 'this-week' | '2-weeks' | 'planned' | 'custom-range' | 'training-block' | 'selected';
 
@@ -140,7 +140,7 @@ export const filterWorkoutsForExport = ({
       return pastWorkouts;
     case 'this-week':
       if (!weekStart) return [];
-      return pastWorkouts.filter(workout => workout.date >= weekStart);
+      return workouts.filter(workout => workout.status !== 'canceled' && workout.date >= weekStart && workout.date <= addDays(weekStart, 6));
     case '2-weeks':
       return pastWorkouts.filter(workout => workout.date >= subtractCalendarDays(today, 14));
     case 'custom-range':

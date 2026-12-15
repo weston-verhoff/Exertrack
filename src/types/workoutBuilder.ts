@@ -4,6 +4,10 @@ export interface BuilderWorkoutSet extends CardioMetrics {
   set_number: number;
   reps?: number | null;
   weight?: number | null;
+  target_reps?: number | null;
+  target_weight?: number | null;
+  target_duration_seconds?: number | null;
+  target_distance_value?: number | null;
   intensity_type?: string;
   notes?: string;
 }

@@ -13,6 +13,7 @@ interface DrawerProps {
   theme?: AppTheme;
   contentClassName?: string;
   panelClassName?: string;
+  showCloseButton?: boolean;
 }
 
 export function Drawer({
@@ -24,6 +25,7 @@ export function Drawer({
   theme,
   contentClassName,
   panelClassName,
+  showCloseButton = true,
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
 
@@ -81,9 +83,9 @@ export function Drawer({
         style={{ width }}
         onAnimationEnd={handleAnimationEnd}
       >
-        <button className="drawer-close" onClick={onClose} aria-label="Close drawer">
+        {showCloseButton && <button className="drawer-close" onClick={onClose} aria-label="Close drawer">
           <X aria-hidden="true" size={22} />
-        </button>
+        </button>}
         <div className={`drawer-content color-context--opaque${contentClassName ? ` ${contentClassName}` : ''}`}>{children}</div>
       </aside>
     </div>,

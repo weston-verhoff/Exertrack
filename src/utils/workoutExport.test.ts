@@ -84,9 +84,9 @@ describe('filterWorkoutsForExport', () => {
     ]);
   });
 
-  it('limits this-week and two-week exports within the past-workout boundary', () => {
+  it('includes completed, active, and scheduled workouts in this week while two-week export stays historical', () => {
     const thisWeek = filterWorkoutsForExport({
-      workouts,
+      workouts: [...workouts, makeWorkout('today-active', '2026-09-22', 'in_progress'), makeWorkout('next-week', '2026-09-28', 'scheduled')],
       scope: 'this-week',
       today: exportDate,
       weekStart: '2026-09-21',
@@ -97,7 +97,7 @@ describe('filterWorkoutsForExport', () => {
       today: exportDate,
     });
 
-    expect(thisWeek.map(item => item.id)).toEqual(['week-start', 'today-completed']);
+    expect(thisWeek.map(item => item.id)).toEqual(['week-start', 'today-completed', 'today-scheduled', 'future', 'today-active']);
     expect(twoWeeks.map(item => item.id)).toEqual([
       'two-week-start',
       'week-start',

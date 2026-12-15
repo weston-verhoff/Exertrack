@@ -50,6 +50,7 @@ const WORKOUT_SELECT_FIELDS = `
   notes,
   workout_exercises (
     id,
+    exercise_id,
     order,
     exercise:exercise_id (
       id,
@@ -66,6 +67,10 @@ const WORKOUT_SELECT_FIELDS = `
       completed,
       reps,
       weight,
+      target_reps,
+      target_weight,
+      target_duration_seconds,
+      target_distance_value,
       intensity_type,
       notes
       ,duration_seconds, distance_value, distance_unit, calories, average_heart_rate, resistance, incline
@@ -81,6 +86,7 @@ const WORKOUT_SELECT_FIELDS_WITH_TEMPLATE = `
   template:template_id(name),
   workout_exercises (
     id,
+    exercise_id,
     order,
     exercise:exercise_id (
       id,
@@ -97,12 +103,22 @@ const WORKOUT_SELECT_FIELDS_WITH_TEMPLATE = `
       completed,
       reps,
       weight,
+      target_reps,
+      target_weight,
+      target_duration_seconds,
+      target_distance_value,
       intensity_type,
       notes
       ,duration_seconds, distance_value, distance_unit, calories, average_heart_rate, resistance, incline
     )
   )
 `;
+
+// A client may be deployed before the additive target-column migration. Keep
+// existing workout reads available during that rollout rather than hiding data.
+const legacyWorkoutFields = (fields: string) => fields.replace(/^\s*target_(?:reps|weight|duration_seconds|distance_value),\r?\n/gm, '\n');
+const missingTargetColumn = (error: { message?: string } | null) =>
+  Boolean(error?.message && /target_(?:reps|weight|duration_seconds|distance_value)/.test(error.message));
 
 const WORKOUT_DETAIL_FIELDS = `
   id,
@@ -224,6 +240,10 @@ const buildWorkoutSetRows = (
         completed: set.completed ?? false,
         reps: set.reps,
         weight: set.weight,
+        ...(set.target_reps !== undefined ? { target_reps: set.target_reps } : {}),
+        ...(set.target_weight !== undefined ? { target_weight: set.target_weight } : {}),
+        ...(set.target_duration_seconds !== undefined ? { target_duration_seconds: set.target_duration_seconds } : {}),
+        ...(set.target_distance_value !== undefined ? { target_distance_value: set.target_distance_value } : {}),
         duration_seconds: set.duration_seconds ?? null,
         distance_value: set.distance_value ?? null,
         distance_unit: set.distance_unit ?? null,
@@ -266,8 +286,12 @@ const buildWorkoutSetInsertRows = (
       set_number: set.set_number,
       reps: set.reps,
       weight: set.weight,
+      target_reps: set.reps,
+      target_weight: set.weight,
       duration_seconds: set.duration_seconds ?? null,
       distance_value: set.distance_value ?? null,
+      target_duration_seconds: set.duration_seconds ?? null,
+      target_distance_value: set.distance_value ?? null,
       distance_unit: set.distance_unit ?? null,
       calories: set.calories ?? null,
       average_heart_rate: set.average_heart_rate ?? null,
@@ -328,12 +352,12 @@ const comparableBuilderSet = (
   exerciseType: BuilderExerciseConfig['exercise_type']
 ) => ({
   set_number: set.set_number,
-  reps: exerciseType === 'strength' ? Number(set.reps ?? 0) : null,
-  weight: exerciseType === 'strength' ? Number(set.weight ?? 0) : null,
-  duration_seconds: exerciseType === 'cardio' ? Number(set.duration_seconds ?? 0) : null,
+  reps: exerciseType === 'strength' ? Number(set.target_reps ?? set.reps ?? 0) : null,
+  weight: exerciseType === 'strength' ? Number(set.target_weight ?? set.weight ?? 0) : null,
+  duration_seconds: exerciseType === 'cardio' ? Number(set.target_duration_seconds ?? set.duration_seconds ?? 0) : null,
   distance_value:
-    exerciseType === 'cardio' && set.distance_value != null
-      ? Number(set.distance_value)
+    exerciseType === 'cardio' && (set.target_distance_value ?? set.distance_value) != null
+      ? Number(set.target_distance_value ?? set.distance_value)
       : null,
   distance_unit: exerciseType === 'cardio' ? set.distance_unit ?? null : null,
   calories:
@@ -433,9 +457,13 @@ const insertWorkoutExercisesAndSets = async (
 
   if (setRows.length === 0) return;
 
-  const { error: setsError } = await supabase
+  let { error: setsError } = await supabase
     .from('workout_sets')
     .insert(setRows);
+  if (missingTargetColumn(setsError)) {
+    const legacyRows = setRows.map(({ target_reps, target_weight, target_duration_seconds, target_distance_value, ...row }) => row);
+    ({ error: setsError } = await supabase.from('workout_sets').insert(legacyRows));
+  }
 
   if (setsError) {
     throw setsError;
@@ -530,6 +558,29 @@ export async function updateWorkoutStatus({
   return { data: null, error: null };
 }
 
+export async function fetchOtherInProgressWorkout({
+  userId,
+  workoutId,
+}: {
+  userId: string;
+  workoutId: string;
+}): Promise<ServiceResult<{ id: string; date: string } | null>> {
+  const { data, error } = await supabase
+    .from('workouts')
+    .select('id,date')
+    .eq('user_id', userId)
+    .eq('status', 'in_progress')
+    .neq('id', workoutId)
+    .order('date', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return {
+    data: data ?? null,
+    error: error ? logAndReturnError('Failed to check active workouts.', error) : null,
+  };
+}
+
 export async function updateWorkoutSetCompletion({
   setId,
   completed,
@@ -552,6 +603,52 @@ export async function updateWorkoutSetCompletion({
   }
 
   return { data: null, error: null };
+}
+
+export async function updateWorkoutSetPerformance(setId: string, changes: Partial<WorkoutSet>): Promise<ServiceResult<null>> {
+  const allowed = ['reps', 'weight', 'duration_seconds', 'distance_value', 'distance_unit'] as const;
+  const update = Object.fromEntries(allowed.filter(key => changes[key] !== undefined).map(key => [key, changes[key]]));
+  if (!Object.keys(update).length) return { data: null, error: null };
+  const { data, error } = await supabase.from('workout_sets').update(update).eq('id', setId).select('id').maybeSingle();
+  return error || !data
+    ? { data: null, error: logAndReturnError('Failed to save set performance.', error) }
+    : { data: null, error: null };
+}
+
+export async function updateWorkoutNotes(workoutId: string, userId: string, notes: string): Promise<ServiceResult<null>> {
+  const { error } = await supabase.from('workouts').update({ notes }).eq('id', workoutId).eq('user_id', userId);
+  return { data: null, error: error ? logAndReturnError('Failed to save workout notes.', error) : null };
+}
+
+export interface PreviousExercisePerformance {
+  date: string;
+  sets: WorkoutSet[];
+}
+
+export async function fetchPreviousExercisePerformance({
+  userId, workoutId, date, exerciseIds,
+}: {
+  userId: string; workoutId: string; date: string; exerciseIds: string[];
+}): Promise<ServiceResult<Record<string, PreviousExercisePerformance>>> {
+  if (!exerciseIds.length) return { data: {}, error: null };
+  const { data, error } = await supabase.from('workout_exercises')
+    .select('exercise_id, workout:workout_id!inner(id,date,status,user_id), workout_sets(set_number,completed,reps,weight,duration_seconds,distance_value,distance_unit,calories,average_heart_rate,resistance,incline)')
+    .in('exercise_id', Array.from(new Set(exerciseIds)))
+    .eq('workout.user_id', userId)
+    .eq('workout.status', 'completed')
+    .lte('workout.date', date)
+    .neq('workout.id', workoutId);
+  if (error) return { data: null, error: logAndReturnError('Failed to load previous exercise performance.', error) };
+  const previous: Record<string, PreviousExercisePerformance> = {};
+  for (const row of data ?? []) {
+    const workout = Array.isArray(row.workout) ? row.workout[0] : row.workout;
+    const eligibleSets = (row.workout_sets ?? []).filter((set: WorkoutSet) => set.completed).sort((a: WorkoutSet, b: WorkoutSet) => a.set_number - b.set_number);
+    if (!workout || !eligibleSets.length) continue;
+    if (!previous[row.exercise_id] || workout.date > previous[row.exercise_id].date) {
+      previous[row.exercise_id] = { date: workout.date, sets: eligibleSets };
+    }
+  }
+  return { data: previous, error: null };
 }
 
 export async function insertWorkoutSet({
@@ -640,6 +737,19 @@ export async function deleteWorkoutSet({
   return { data: null, error: null };
 }
 
+export async function renumberWorkoutSets(sets: WorkoutSet[]): Promise<ServiceResult<null>> {
+  const ordered = [...sets].sort((a, b) => a.set_number - b.set_number);
+  for (let index = 0; index < ordered.length; index += 1) {
+    const set = ordered[index];
+    const setNumber = index + 1;
+    if (!set.id || set.set_number === setNumber) continue;
+    const { error } = await supabase.from('workout_sets')
+      .update({ set_number: setNumber }).eq('id', set.id);
+    if (error) return { data: null, error: logAndReturnError('Failed to renumber workout sets.', error) };
+  }
+  return { data: null, error: null };
+}
+
 export async function deleteWorkout(
   workoutId: string,
   userId: string
@@ -671,6 +781,7 @@ export async function fetchWorkoutOverview({
 }): Promise<
   ServiceResult<{
     scheduled: WorkoutWithTemplate[];
+    inProgress?: WorkoutWithTemplate[];
     completed: WorkoutWithTemplate[];
     completedCount: number;
   }>
@@ -679,28 +790,38 @@ export async function fetchWorkoutOverview({
     ? WORKOUT_SELECT_FIELDS_WITH_TEMPLATE
     : WORKOUT_SELECT_FIELDS;
 
-  const [scheduledResponse, completedResponse] = await Promise.all([
+  const load = (selectFields: string) => Promise.all([
     supabase
       .from('workouts')
-      .select(fields)
+      .select(selectFields)
       .eq('user_id', userId)
       .or('status.eq.scheduled,status.is.null')
       .order('date', { ascending: true }),
     supabase
       .from('workouts')
-      .select(fields, { count: 'exact' })
+      .select(selectFields)
+      .eq('user_id', userId)
+      .eq('status', 'in_progress')
+      .order('date', { ascending: true }),
+    supabase
+      .from('workouts')
+      .select(selectFields, { count: 'exact' })
       .eq('user_id', userId)
       .eq('status', 'completed')
       .order('date', { ascending: false })
       .limit(limitCompleted),
   ]);
+  let [scheduledResponse, inProgressResponse, completedResponse] = await load(fields);
+  if ([scheduledResponse.error, inProgressResponse.error, completedResponse.error].some(missingTargetColumn)) {
+    [scheduledResponse, inProgressResponse, completedResponse] = await load(legacyWorkoutFields(fields));
+  }
 
-  if (scheduledResponse.error || completedResponse.error) {
+  if (scheduledResponse.error || inProgressResponse.error || completedResponse.error) {
     return {
       data: null,
       error: logAndReturnError(
         'Failed to fetch workouts.',
-        scheduledResponse.error ?? completedResponse.error
+        scheduledResponse.error ?? inProgressResponse.error ?? completedResponse.error
       ),
     };
   }
@@ -708,6 +829,7 @@ export async function fetchWorkoutOverview({
   const scheduled = (scheduledResponse.data ?? []).map(item =>
     normalizeWorkout(item, includeTemplate)
   );
+  const inProgress = (inProgressResponse.data ?? []).map(item => normalizeWorkout(item, includeTemplate));
   const completed = (completedResponse.data ?? []).map(item =>
     normalizeWorkout(item, includeTemplate)
   );
@@ -725,6 +847,7 @@ export async function fetchWorkoutOverview({
   return {
     data: {
       scheduled: normalizedScheduled,
+      inProgress,
       completed: normalizedCompleted,
       completedCount: completedResponse.count ?? normalizedCompleted.length,
     },
@@ -742,12 +865,14 @@ export async function fetchAllCompletedWorkouts({
   const fields = includeTemplate
     ? WORKOUT_SELECT_FIELDS_WITH_TEMPLATE
     : WORKOUT_SELECT_FIELDS;
-  const { data, error } = await supabase
+  const load = (selectFields: string) => supabase
     .from('workouts')
-    .select(fields)
+    .select(selectFields)
     .eq('user_id', userId)
     .eq('status', 'completed')
     .order('date', { ascending: false });
+  let { data, error } = await load(fields);
+  if (missingTargetColumn(error)) ({ data, error } = await load(legacyWorkoutFields(fields)));
 
   if (error) {
     return {
@@ -835,13 +960,15 @@ export async function fetchWorkoutsInDateRange({
   startDate: string;
   endDate: string;
 }): Promise<ServiceResult<WorkoutWithTemplate[]>> {
-  const { data, error } = await supabase
+  const load = (selectFields: string) => supabase
     .from('workouts')
-    .select(WORKOUT_SELECT_FIELDS_WITH_TEMPLATE)
+    .select(selectFields)
     .eq('user_id', userId)
     .gte('date', startDate)
     .lte('date', endDate)
     .order('date', { ascending: true });
+  let { data, error } = await load(WORKOUT_SELECT_FIELDS_WITH_TEMPLATE);
+  if (missingTargetColumn(error)) ({ data, error } = await load(legacyWorkoutFields(WORKOUT_SELECT_FIELDS_WITH_TEMPLATE)));
 
   if (error) {
     return {
@@ -853,7 +980,7 @@ export async function fetchWorkoutsInDateRange({
   return {
     data: (data ?? []).map(item => ({
       ...normalizeWorkout(item, true),
-      status: resolveWorkoutStatus(item.status),
+      status: resolveWorkoutStatus((item as any).status),
     })),
     error: null,
   };
@@ -866,13 +993,15 @@ export async function fetchWorkoutById({
   workoutId: string;
   userId: string;
 }): Promise<ServiceResult<Workout>> {
-  const { data, error } = await supabase
+  const load = (selectFields: string) => supabase
     .from('workouts')
-    .select(WORKOUT_SELECT_FIELDS)
+    .select(selectFields)
     .eq('id', workoutId)
     .eq('user_id', userId)
     .order('order', { foreignTable: 'workout_exercises', ascending: true })
     .single();
+  let { data, error } = await load(WORKOUT_SELECT_FIELDS);
+  if (missingTargetColumn(error)) ({ data, error } = await load(legacyWorkoutFields(WORKOUT_SELECT_FIELDS)));
 
   if (error || !data) {
     return {
@@ -998,10 +1127,7 @@ export async function fetchTemplateBuilderExercises(
 export async function fetchWorkoutBuilderExercises(
   workoutId: string
 ): Promise<ServiceResult<{ exercises: BuilderExerciseConfig[]; date: string | null }>> {
-  const { data, error } = await supabase
-    .from('workout_exercises')
-    .select(
-      `
+  const fields = `
       id,
       exercise_id,
       order,
@@ -1016,13 +1142,18 @@ export async function fetchWorkoutBuilderExercises(
         set_number,
         reps,
         weight,
+        target_reps,
+        target_weight,
+        target_duration_seconds,
+        target_distance_value,
         intensity_type
         ,notes, duration_seconds, distance_value, distance_unit, calories, average_heart_rate, resistance, incline
       )
-    `
-    )
-    .eq('workout_id', workoutId)
-    .order('order', { ascending: true });
+    `;
+  const load = (selectFields: string) => supabase.from('workout_exercises')
+    .select(selectFields).eq('workout_id', workoutId).order('order', { ascending: true });
+  let { data, error } = await load(fields);
+  if (missingTargetColumn(error)) ({ data, error } = await load(legacyWorkoutFields(fields)));
 
   if (error) {
     return {
@@ -1054,12 +1185,12 @@ export async function fetchWorkoutBuilderExercises(
           .sort((a: any, b: any) => a.set_number - b.set_number)
           .map((set: any) => ({
             set_number: set.set_number,
-            reps: set.reps ?? 0,
-            weight: set.weight ?? 0,
+            reps: set.target_reps ?? set.reps ?? 0,
+            weight: set.target_weight ?? set.weight ?? 0,
             intensity_type: set.intensity_type ?? 'normal',
             notes: set.notes ?? undefined,
-            duration_seconds: set.duration_seconds ?? null,
-            distance_value: set.distance_value ?? null,
+            duration_seconds: set.target_duration_seconds ?? set.duration_seconds ?? null,
+            distance_value: set.target_distance_value ?? set.distance_value ?? null,
             distance_unit: set.distance_unit ?? null,
             calories: set.calories ?? null,
             average_heart_rate: set.average_heart_rate ?? null,
@@ -1139,9 +1270,7 @@ export async function updateWorkoutFromBuilder({
   try {
     const normalizedExercises = normalizeBuilderExercises(exercises);
 
-    const { data: existingData, error: fetchError } = await supabase
-      .from('workout_exercises')
-      .select(`
+    const existingFields = `
         id,
         exercise_id,
         order,
@@ -1149,6 +1278,10 @@ export async function updateWorkoutFromBuilder({
           set_number,
           reps,
           weight,
+          target_reps,
+          target_weight,
+          target_duration_seconds,
+          target_distance_value,
           duration_seconds,
           distance_value,
           distance_unit,
@@ -1160,9 +1293,11 @@ export async function updateWorkoutFromBuilder({
           notes,
           completed
         )
-      `)
-      .eq('workout_id', workoutId)
-      .order('order', { ascending: true });
+      `;
+    const loadExisting = (selectFields: string) => supabase.from('workout_exercises')
+      .select(selectFields).eq('workout_id', workoutId).order('order', { ascending: true });
+    let { data: existingData, error: fetchError } = await loadExisting(existingFields);
+    if (missingTargetColumn(fetchError)) ({ data: existingData, error: fetchError } = await loadExisting(legacyWorkoutFields(existingFields)));
 
     if (fetchError) {
       return {
@@ -1172,7 +1307,7 @@ export async function updateWorkoutFromBuilder({
     }
 
     const updatePlan = getWorkoutBuilderUpdatePlan(
-      (existingData ?? []) as PersistedBuilderExercise[],
+      (existingData ?? []) as unknown as PersistedBuilderExercise[],
       normalizedExercises
     );
 
@@ -1294,6 +1429,7 @@ export const workoutService = {
   saveWorkout,
   updateWorkoutStatus,
   updateWorkoutSetCompletion,
+  renumberWorkoutSets,
   deleteWorkout,
   createWorkoutFromBuilder,
   updateWorkoutFromBuilder,

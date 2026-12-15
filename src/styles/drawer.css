@@ -110,7 +110,7 @@
 }
 
 .workout-details__date > span,
-.workout-details__status > span {
+.workout-details__status > label {
   color: var(--_context-content-muted);
   font-size: 0.75rem;
   font-weight: 700;
@@ -123,16 +123,16 @@
   box-sizing: border-box;
 }
 
-.workout-details__status strong {
+.workout-details__status select {
   min-height: 2.5rem;
-  display: inline-flex;
-  align-items: center;
   padding: 0 0.75rem;
   border: 1px solid var(--_context-border);
   border-radius: 999px;
   background: var(--_context-surface-sunken);
-  line-height: 1;
-  text-transform: capitalize;
+  color: var(--_context-content);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .workout-details__section {
@@ -183,7 +183,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 10rem;
+  height: 16rem;
   min-height: 5rem;
   box-sizing: border-box;
   border-radius: 0 0 11px 11px;

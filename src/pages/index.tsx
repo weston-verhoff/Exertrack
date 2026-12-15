@@ -22,7 +22,7 @@ export default function Dashboard() {
 	const [loadingAllPast, setLoadingAllPast] = useState(false);
   const navigate = useNavigate();
   const futureRef = useRef<HTMLDivElement>(null);
-  const futureDragRef = useRef<{ pointerX: number; scrollLeft: number; moved: boolean } | null>(null);
+  const futureDragRef = useRef<{ pointerId: number; pointerX: number; scrollLeft: number; moved: boolean } | null>(null);
   const suppressFutureClickRef = useRef(false);
   const { userId, loading: authLoading } = useAuth();
   const { showAlert } = useSystemAlerts();
@@ -50,7 +50,7 @@ export default function Dashboard() {
       }
 
       setCompletedTotalCount(data.completedCount);
-      setWorkouts([...data.scheduled, ...data.completed]);
+      setWorkouts([...data.scheduled, ...(data.inProgress ?? []), ...data.completed]);
       setLoading(false);
 	  },
 	  []
@@ -72,15 +72,16 @@ export default function Dashboard() {
   const startFutureDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
     const target = event.target as HTMLElement;
-    if (target.closest('button, a, input, select, textarea, [role="button"]')) return;
     const scroller = event.currentTarget;
-    futureDragRef.current = { pointerX: event.clientX, scrollLeft: scroller.scrollLeft, moved: false };
+    if (!scroller.contains(target)) return;
+    if (target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], .workout-details__notes-editor')) return;
+    futureDragRef.current = { pointerId: event.pointerId, pointerX: event.clientX, scrollLeft: scroller.scrollLeft, moved: false };
     scroller.setPointerCapture?.(event.pointerId);
   };
 
   const moveFutureDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = futureDragRef.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     const distance = event.clientX - drag.pointerX;
     if (Math.abs(distance) > 4) drag.moved = true;
     event.currentTarget.scrollLeft = drag.scrollLeft - distance;
@@ -88,7 +89,7 @@ export default function Dashboard() {
 
   const endFutureDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = futureDragRef.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     suppressFutureClickRef.current = drag.moved;
     futureDragRef.current = null;
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
@@ -97,6 +98,7 @@ export default function Dashboard() {
   };
 
   const cancelFutureDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (futureDragRef.current?.pointerId !== event.pointerId) return;
     futureDragRef.current = null;
     suppressFutureClickRef.current = false;
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
@@ -126,7 +128,7 @@ export default function Dashboard() {
   const today = getLocalDateString();
 
   const scheduledWorkouts = workouts
-    .filter((w) => w.status === 'scheduled')
+    .filter((w) => w.status === 'scheduled' || w.status === 'in_progress')
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const completedWorkouts = workouts
@@ -180,7 +182,7 @@ export default function Dashboard() {
     setCompletedTotalCount(data.length);
 
 		setWorkouts(prev => {
-      const scheduled = prev.filter(w => w.status === 'scheduled');
+      const scheduled = prev.filter(w => w.status === 'scheduled' || w.status === 'in_progress');
       const merged = [...scheduled, ...data];
       const seen = new Set<string>();
       return merged.filter(w => {
@@ -280,6 +282,7 @@ export default function Dashboard() {
 					  onPointerUp={endFutureDrag}
 					  onPointerCancel={cancelFutureDrag}
 					  onClickCapture={(event) => {
+					    if (!event.currentTarget.contains(event.target as Node)) return;
 					    if (!suppressFutureClickRef.current) return;
 					    event.preventDefault();
 					    event.stopPropagation();

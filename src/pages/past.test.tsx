@@ -4,6 +4,7 @@ import { fetchWorkoutOverview, fetchWorkoutsInDateRange, moveWorkouts } from '..
 import { fetchWorkoutExportData } from '../services/workoutExportService';
 import { downloadTextFile } from '../utils/workoutExport';
 import { fetchTrainingBlocks } from '../services/trainingBlockService';
+import { getLocalDateKey } from '../utils/weightTracking';
 
 const mockShowAlert = jest.fn();
 
@@ -95,6 +96,20 @@ describe('PastWorkouts export actions', () => {
       userId: 'user-1',
       includeTemplate: true,
     }));
+  });
+
+  it('exports this week when its only workout so far is in progress', async () => {
+    jest.mocked(fetchWorkoutExportData).mockResolvedValue({ data: [{
+      id: 'today-active', date: getLocalDateKey(), status: 'in_progress', workout_exercises: [],
+    }] as any, error: null });
+    render(<PastWorkouts />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const drawer = within(screen.getByText('Export workouts').closest('aside')!);
+    fireEvent.click(drawer.getByRole('radio', { name: 'This week' }));
+    fireEvent.click(drawer.getByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(downloadTextFile).toHaveBeenCalledTimes(1));
+    expect(mockShowAlert).not.toHaveBeenCalledWith('No workouts are available for this export.', expect.anything());
   });
 
   it('exports planned workouts from a future training block', async () => {

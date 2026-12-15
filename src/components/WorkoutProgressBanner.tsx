@@ -14,6 +14,11 @@ interface Props {
   onSkipSet: () => void;
   onMarkAllComplete: () => void;
   onFinish: () => void;
+  showMarkAllComplete?: boolean;
+  finishInBanner?: boolean;
+  showProgressBar?: boolean;
+  completeActionLabel?: string;
+  progressCountsSkipped?: boolean;
 }
 
 function setMetrics(exercise: WorkoutExercise, set: WorkoutSet, weightUnit: string) {
@@ -40,15 +45,57 @@ function dotState(set: WorkoutSet, current: WorkoutSet, skippedSetIds: string[])
   return 'future';
 }
 
+interface StartCardProps {
+  exercises: WorkoutExercise[];
+  weightUnit: string;
+  busy: boolean;
+  onStart: () => void;
+  actionLabel?: string;
+}
+
+function StartCardBody({ exercises, weightUnit, busy, onStart, actionLabel = 'Start' }: StartCardProps) {
+  const ordered = [...exercises].sort((a, b) => a.order - b.order);
+  const setCount = ordered.reduce((count, exercise) => count + exercise.workout_sets.length, 0);
+  return <div className="workout-progress__body">
+    <div className="workout-progress__main">
+      <ul className="workout-progress__preview">
+        {ordered.slice(0, 3).map(exercise => {
+          const firstSet = [...exercise.workout_sets].sort((a, b) => a.set_number - b.set_number)[0];
+          const isCardio = exercise.exercise?.exercise_type === 'cardio';
+          const reps = firstSet?.target_reps ?? firstSet?.reps;
+          const maxWeight = Math.max(...exercise.workout_sets.map(set => set.target_weight ?? set.weight ?? 0));
+          const duration = firstSet?.target_duration_seconds ?? firstSet?.duration_seconds;
+          return <li key={exercise.id}>
+            <strong>{exercise.exercise?.name ?? 'Unknown exercise'}</strong>
+            <span>{exercise.workout_sets.length} {isCardio ? exercise.workout_sets.length === 1 ? 'segment' : 'segments' : exercise.workout_sets.length === 1 ? 'set' : 'sets'}{firstSet && !isCardio ? ` · ${reps ?? 0} reps · up to ${maxWeight} ${weightUnit}` : ''}{firstSet && isCardio ? ` · ${Math.round((duration ?? 0) / 60)} min` : ''}</span>
+          </li>;
+        })}
+      </ul>
+      {ordered.length > 3 && <span className="workout-progress__more">+ {ordered.length - 3} more</span>}
+      {ordered.length === 0 && <p className="workout-progress__empty">No exercises added yet.</p>}
+    </div>
+    <div className="workout-progress__side"><button className="workout-progress__primary" type="button" onClick={onStart} disabled={busy || setCount === 0}>
+      <Dumbbell aria-hidden="true" size={30} /><span>{actionLabel}</span>
+    </button></div>
+  </div>;
+}
+
+export function WorkoutStartCard(props: StartCardProps) {
+  return <section className="workout-progress" aria-label="Workout start"><StartCardBody {...props} /></section>;
+}
+
 export function WorkoutProgressBanner({
   exercises, active, completed, current, skippedSetIds, weightUnit, busy,
   onStart, onSetComplete, onSkipSet, onMarkAllComplete, onFinish,
+  showMarkAllComplete = true, finishInBanner = true, showProgressBar = true, completeActionLabel = 'Set Complete', progressCountsSkipped = true,
 }: Props) {
   const ordered = [...exercises].sort((a, b) => a.order - b.order);
   const sets = ordered.flatMap((exercise) => exercise.workout_sets);
   const handledCount = ordered.reduce((count, exercise) => count + exercise.workout_sets.filter((set) => set.completed || (set.id && skippedSetIds.includes(set.id))).length, 0);
+  const completedCount = sets.filter(set => set.completed).length;
   const allComplete = handledCount === sets.length;
-  const percent = sets.length ? Math.round((handledCount / sets.length) * 100) : 0;
+  const progressCount = progressCountsSkipped ? handledCount : completedCount;
+  const percent = sets.length ? Math.round((progressCount / sets.length) * 100) : 0;
   const currentExerciseName = current?.exercise.exercise?.name ?? 'Unknown exercise';
   const currentExerciseSets = current
     ? [...current.exercise.workout_sets].sort((a, b) => a.set_number - b.set_number)
@@ -67,9 +114,9 @@ export function WorkoutProgressBanner({
         </div>
       ) : active ? (
         <>
-          <div className="workout-progress__bar" role="progressbar" aria-label="Workout complete" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          {showProgressBar && <div className="workout-progress__bar" role="progressbar" aria-label="Workout completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${progressCount} of ${sets.length} sets ${progressCountsSkipped ? 'handled' : 'complete'}`}>
             <span style={{ width: `${percent}%` }} />
-          </div>
+          </div>}
           <div className="workout-progress__body">
             <div className="workout-progress__main">
               <div className="workout-progress__next" aria-live="polite">
@@ -112,38 +159,16 @@ export function WorkoutProgressBanner({
               )}
               <div className="workout-progress__links">
                 {!allComplete && <button type="button" onClick={onSkipSet} disabled={busy}>Skip set</button>}
-                <button type="button" onClick={onMarkAllComplete} title="Complete remaining sets for this exercise" disabled={busy || allComplete || sets.length === 0}>Mark All Complete</button>
+                {showMarkAllComplete && <button type="button" onClick={onMarkAllComplete} title="Complete remaining sets for this exercise" disabled={busy || allComplete || sets.length === 0}>Mark All Complete</button>}
               </div>
             </div>
-            <button className="workout-progress__primary" type="button" onClick={allComplete ? onFinish : onSetComplete} disabled={busy || (!allComplete && !current)}>
+            <button className="workout-progress__primary" type="button" onClick={allComplete ? onFinish : onSetComplete} disabled={busy || (!allComplete && !current) || (allComplete && !finishInBanner)}>
               <Check aria-hidden="true" size={28} />
-              <span>{allComplete ? 'Finish Workout' : 'Set Complete'}</span>
+              <span>{allComplete ? finishInBanner ? 'Finish Workout' : 'All sets handled' : completeActionLabel}</span>
             </button>
           </div>
         </>
-      ) : (
-        <div className="workout-progress__body">
-          <div className="workout-progress__main">
-            <ul className="workout-progress__preview">
-              {ordered.slice(0, 3).map((exercise) => {
-                const firstSet = [...exercise.workout_sets].sort((a, b) => a.set_number - b.set_number)[0];
-                const isCardio = exercise.exercise?.exercise_type === 'cardio';
-                return <li key={exercise.id}>
-                  <strong>{exercise.exercise?.name ?? 'Unknown exercise'}</strong>
-                  <span>{exercise.workout_sets.length} {isCardio ? 'segments' : 'sets'}{firstSet && !isCardio ? ` · ${firstSet.reps ?? 0} reps · up to ${Math.max(...exercise.workout_sets.map((set) => set.weight ?? 0))} ${weightUnit}` : ''}{firstSet && isCardio ? ` · ${Math.round((firstSet.duration_seconds ?? 0) / 60)} min` : ''}</span>
-                </li>;
-              })}
-            </ul>
-            {ordered.length > 3 && <span className="workout-progress__more">+ {ordered.length - 3} more</span>}
-            {ordered.length === 0 && <p className="workout-progress__empty">No exercises added yet.</p>}
-          </div>
-          <div className="workout-progress__side">
-            <button className="workout-progress__primary" type="button" onClick={onStart} disabled={busy || sets.length === 0}>
-              <Dumbbell aria-hidden="true" size={30} /><span>Start</span>
-            </button>
-          </div>
-        </div>
-      )}
+      ) : <StartCardBody exercises={exercises} weightUnit={weightUnit} busy={busy} onStart={onStart} />}
     </section>
   );
 }

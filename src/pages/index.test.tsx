@@ -2,6 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dashboard from './index';
 import { fetchWorkoutOverview } from '../services/workoutService';
 
+const fireMousePointer = (target: Element, type: 'pointerdown' | 'pointerup', pointerId: number) => {
+  const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: 20 });
+  Object.defineProperties(event, { pointerType: { value: 'mouse' }, pointerId: { value: pointerId } });
+  fireEvent(target, event);
+};
+
 const mockNavigate = jest.fn();
 
 jest.mock('react-router-dom', () => ({
@@ -15,10 +21,15 @@ jest.mock('../components/WorkoutButton', () => ({
 }));
 
 jest.mock('../components/WorkoutCard', () => ({
-  WorkoutCard: ({ workout }: any) => (
+  WorkoutCard: ({ workout, variant }: any) => (
     <article data-testid="workout-card">
       {workout.name ?? workout.date}
       <button type="button">Details</button>
+      {variant === 'future-workout' && <div className="workout-details__notes-editor" data-testid="inline-notes-resize" />}
+      {variant === 'future-workout' && require('react-dom').createPortal(
+        <div className="workout-details__notes-editor" data-testid="portal-notes-resize" />,
+        globalThis.document.body
+      )}
     </article>
   ),
 }));
@@ -107,6 +118,26 @@ describe('Dashboard future workouts', () => {
     fireEvent.click(detailsButton);
 
     expect(scroller.setPointerCapture).not.toHaveBeenCalled();
+  });
+
+  it('leaves notes resize grips alone, including notes rendered through a drawer portal', async () => {
+    (fetchWorkoutOverview as jest.Mock).mockResolvedValue({
+      data: { scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }], completed: [], completedCount: 0 },
+      error: null,
+    });
+
+    renderDashboard();
+    await screen.findByRole('heading', { name: 'Future Workouts' });
+    const scroller = document.querySelector('.drag-future-workouts') as HTMLDivElement & { setPointerCapture: jest.Mock };
+    scroller.setPointerCapture = jest.fn();
+
+    fireMousePointer(scroller.querySelector('[data-testid="workout-card"]')!, 'pointerdown', 1);
+    expect(scroller.setPointerCapture).toHaveBeenCalledTimes(1);
+    fireMousePointer(scroller.querySelector('[data-testid="workout-card"]')!, 'pointerup', 1);
+
+    fireMousePointer(screen.getByTestId('inline-notes-resize'), 'pointerdown', 2);
+    fireMousePointer(screen.getByTestId('portal-notes-resize'), 'pointerdown', 3);
+    expect(scroller.setPointerCapture).toHaveBeenCalledTimes(1);
   });
 
   it('opens the next workout in the full-page details view', async () => {

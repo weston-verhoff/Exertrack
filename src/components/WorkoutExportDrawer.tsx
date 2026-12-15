@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { WorkoutExportScope } from '../utils/workoutExport';
-import { effectiveEnd, TrainingBlock } from '../utils/trainingBlocks';
+import { blockStatus, effectiveEnd, TrainingBlock } from '../utils/trainingBlocks';
+import { getLocalDateKey } from '../utils/weightTracking';
 import { Drawer } from './Drawer';
 import { WorkoutButton } from './WorkoutButton';
 import '../styles/workout-export-drawer.css';
@@ -38,6 +39,13 @@ export function WorkoutExportDrawer({
   const [endDate, setEndDate] = useState('');
   const [blockId, setBlockId] = useState('');
   const [exporting, setExporting] = useState(false);
+  const today = getLocalDateKey();
+  const activeBlock = blocks.find(block => blockStatus(block, today) === 'active');
+  const orderedBlocks = [...blocks].sort((a, b) => Number(blockStatus(b, today) === 'active') - Number(blockStatus(a, today) === 'active'));
+
+  useEffect(() => {
+    if (scope === 'training-block' && !blockId && activeBlock) setBlockId(activeBlock.id);
+  }, [scope, blockId, activeBlock]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -99,7 +107,7 @@ export function WorkoutExportDrawer({
         {scope === 'training-block' && <div className="workout-export-block">
           <label>Training block<select value={blockId} disabled={blocksLoading || Boolean(blocksError) || exporting} onChange={event => setBlockId(event.target.value)}>
             <option value="">Choose a block</option>
-            {blocks.map(block => <option key={block.id} value={block.id}>{block.name} ({block.start_date} – {effectiveEnd(block)})</option>)}
+            {orderedBlocks.map(block => <option key={block.id} value={block.id}>{block.name} ({block.start_date} – {effectiveEnd(block)})</option>)}
           </select></label>
           {blocksLoading && <p>Loading training blocks...</p>}
           {blocksError && <p role="alert">{blocksError}</p>}

@@ -106,7 +106,7 @@ export default function PastWorkouts() {
       }
 
       setCompletedTotalCount(data.completedCount)
-      setWorkouts([...data.scheduled, ...data.completed])
+	      setWorkouts([...data.scheduled, ...(data.inProgress ?? []), ...data.completed])
 
       setLoading(false)
     }
@@ -163,7 +163,7 @@ export default function PastWorkouts() {
 	  .filter((w) => w.status === 'completed')
 	  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 	const scheduledWorkouts = workouts
-	    .filter((w) => w.status === 'scheduled')
+	    .filter((w) => w.status === 'scheduled' || w.status === 'in_progress')
 	    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 			const displayedCompletedWorkouts = showAllPast
 	  ? completedWorkouts
@@ -186,7 +186,7 @@ export default function PastWorkouts() {
 
 		setCompletedTotalCount(data.length)
 	  setWorkouts(prev => {
-	    const scheduled = prev.filter(w => w.status === 'scheduled')
+	    const scheduled = prev.filter(w => w.status === 'scheduled' || w.status === 'in_progress')
 	    const merged = [...scheduled, ...data]
 	    const seen = new Set<string>()
 	    return merged.filter(w => {

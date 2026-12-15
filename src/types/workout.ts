@@ -20,6 +20,10 @@ export interface WorkoutSet extends CardioMetrics {
   completed?: boolean;
   reps?: number | null;
   weight?: number | null;
+  target_reps?: number | null;
+  target_weight?: number | null;
+  target_duration_seconds?: number | null;
+  target_distance_value?: number | null;
   intensity_type?: string;
   notes?: string;
 }

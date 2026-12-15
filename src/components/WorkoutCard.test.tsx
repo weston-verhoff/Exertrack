@@ -26,20 +26,10 @@ jest.mock('./WorkoutButton', () => ({
   ),
 }));
 
-jest.mock('./WorkoutDetails', () => ({
-  WorkoutDetails: ({ exercises, onClose, onPersistedExercisesChange }: any) => (
+jest.mock('./WorkoutManagement', () => ({
+  WorkoutManagement: ({ status, onClose }: any) => (
     <>
-      <button
-        type="button"
-        onClick={() => onPersistedExercisesChange([
-          {
-            ...exercises[0],
-            workout_sets: [{ ...exercises[0].workout_sets[0], completed: true }],
-          },
-        ])}
-      >
-        Persist completion
-      </button>
+      <span>Review {status}</span>
       <button type="button" onClick={onClose}>Close details</button>
     </>
   ),
@@ -65,34 +55,6 @@ const workout: Workout = {
   ],
 };
 
-describe('WorkoutCard persisted set changes', () => {
-  it('promotes a persisted completion change to the parent workout', async () => {
-    const onWorkoutUpdated = jest.fn();
-    render(
-      <WorkoutCard
-        workout={{ ...workout, status: 'completed' }}
-        variant="past-workout"
-        onDelete={jest.fn()}
-        onStatusChange={jest.fn()}
-        onWorkoutUpdated={onWorkoutUpdated}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Persist completion' }, { timeout: 5000 }));
-
-    expect(onWorkoutUpdated).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workout_exercises: [
-          expect.objectContaining({
-            workout_sets: [expect.objectContaining({ id: 'set-1', completed: true })],
-          }),
-        ],
-      })
-    );
-  });
-});
-
 describe('WorkoutCard actions', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
@@ -111,7 +73,8 @@ describe('WorkoutCard actions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(await screen.findByRole('button', { name: 'Persist completion' })).toBeInTheDocument();
+    expect(await screen.findByText('Review scheduled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Persist completion' })).not.toBeInTheDocument();
   });
 
   it('keeps the lazy drawer mounted while its close animation runs', async () => {
@@ -144,7 +107,7 @@ describe('WorkoutCard actions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1');
-    expect(screen.queryByRole('button', { name: 'Persist completion' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Review scheduled')).not.toBeInTheDocument();
   });
 
   it('retains the drawer details action for completed workouts', async () => {
@@ -162,7 +125,7 @@ describe('WorkoutCard actions', () => {
     expect(detailsButton.closest('.workout-btns')).not.toBeNull();
     expect(detailsButton).toHaveAttribute('data-variant', 'secondary');
     fireEvent.click(detailsButton);
-    expect(await screen.findByRole('button', { name: 'Persist completion' })).toBeInTheDocument();
+    expect(await screen.findByText('Review completed')).toBeInTheDocument();
 
     const deleteButton = screen.getByRole('button', { name: 'Delete' });
     expect(deleteButton).toBeEmptyDOMElement();

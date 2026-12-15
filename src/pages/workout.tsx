@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import '../styles/workout.css' // ✅ Import your CSS file
 import { Workout, WorkoutExercise } from '../types/workout';
-import { WorkoutDetails, WorkoutSaveOptions } from '../components/WorkoutDetails'
+import { WorkoutSaveOptions } from '../components/WorkoutDetails'
+import { WorkoutManagement } from '../components/WorkoutManagement'
+import { ActiveWorkoutView } from './active_workout'
 import { useAuth } from '../context/AuthContext';
 import { fetchWorkoutById, saveWorkout } from '../services/workoutService';
 import { confirmAndDeleteWorkout } from '../utils/workoutActions';
@@ -16,12 +18,14 @@ export default function WorkoutRecap() {
   const [editedExercises, setEditedExercises] = useState<WorkoutExercise[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [showPlanner, setShowPlanner] = useState(false)
   const { userId, loading: authLoading } = useAuth();
   const { dismissAlertGroup, showAlert } = useSystemAlerts();
 
   useEffect(() => {
     async function fetchWorkout() {
 			if (!userId || !id) return;
+			setShowPlanner(false);
 
       const { data, error } = await fetchWorkoutById({
         workoutId: id,
@@ -111,13 +115,33 @@ const handleDeleteWorkout = async () => {
 	navigate('/'); // or '/dashboard' if that’s your route
 };
 
+if (workout.status?.trim().toLowerCase() === 'in_progress' && !showPlanner) {
+  return <ActiveWorkoutView
+    workoutId={workout.id}
+    onLeave={() => {
+      setShowPlanner(true);
+      if (userId) void fetchWorkoutById({ workoutId: workout.id, userId }).then(result => {
+        if (result.data) {
+          setWorkout(result.data);
+          setEditedExercises(result.data.workout_exercises);
+        }
+      });
+    }}
+    onFinished={updated => {
+      setWorkout(updated);
+      setEditedExercises(updated.workout_exercises);
+      setShowPlanner(true);
+    }}
+  />;
+}
+
 return (
 	<div className="workout-details-page color-context color-context--raised color-context--no-surface">
 	<h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
 	  <TrendingUp aria-hidden="true" size={28} /> Workout Details
 	</h1>
 
-<WorkoutDetails
+<WorkoutManagement
 fullPage
 workoutId={workout.id}
 date={workout.date}
@@ -132,11 +156,11 @@ onNotesChange={notes =>
   setWorkout(prev => prev ? { ...prev, notes } : prev)
 }
 onSave={saveUpdates}
-	onStatusChange={status =>
-    setWorkout(prev => prev ? { ...prev, status } : prev)
-  }
+	onStatusChange={status => {
+    setWorkout(prev => prev ? { ...prev, status } : prev);
+    setShowPlanner(true);
+  }}
 	onDelete={handleDeleteWorkout}
-	onExercisesChange={setEditedExercises}
 />
     </div>
   )

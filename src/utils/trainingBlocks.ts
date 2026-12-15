@@ -42,7 +42,7 @@ const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86400000;
 export const daysBetween = (from: string, to: string) => day(to) - day(from);
 export const addDays = (date: string, count: number) => new Date((day(date) + count) * 86400000).toISOString().slice(0, 10);
 export const effectiveEnd = (block: Pick<TrainingBlock, 'effective_end_date' | 'planned_end_date'>) => block.effective_end_date ?? block.planned_end_date;
-export const blockStatus = (block: TrainingBlock, today: string): BlockStatus => {
+export const blockStatus = (block: Pick<TrainingBlock, 'start_date' | 'planned_end_date' | 'effective_end_date'>, today: string): BlockStatus => {
   if (block.effective_end_date) return 'ended_early';
   if (today < block.start_date) return 'upcoming';
   if (today > block.planned_end_date) return 'completed';

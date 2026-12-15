@@ -491,7 +491,7 @@ export function WorkoutCalendar({
                 <article className={`workout-calendar__agenda-item${isSelected ? ' workout-calendar__agenda-item--selected' : ''}`} key={workout.id}>
                   <div>
                     <span className="workout-calendar__agenda-status">
-                      {workout.status === 'completed' ? 'Completed' : 'Scheduled'}
+                      {workout.status === 'completed' ? 'Completed' : workout.status === 'in_progress' ? 'In progress' : 'Scheduled'}
                     </span>
                     {exerciseNames.length > 0 ? (
                       <ul>

@@ -24,6 +24,7 @@ const PastWorkouts = lazy(() => import('./pages/past'));
 const Account = lazy(() => import('./pages/account'));
 const PastDetail = lazy(() => import('./pages/past_detail'));
 const WorkoutRecap = lazy(() => import('./pages/workout'));
+const ActiveWorkout = lazy(() => import('./pages/active_workout'));
 const Login = lazy(() => import('./pages/login'));
 const Onboarding = lazy(() => import('./pages/onboarding'));
 const ThemeSandbox = lazy(() => import('./pages/theme-sandbox'));
@@ -149,6 +150,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/workout/:id/active" element={<ProtectedRoute><ActiveWorkout /></ProtectedRoute>} />
               <Route
                 path="/runner/:id"
                 element={

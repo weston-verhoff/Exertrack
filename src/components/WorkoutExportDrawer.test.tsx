@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WorkoutExportDrawer } from './WorkoutExportDrawer';
+import { addDays } from '../utils/trainingBlocks';
+import { getLocalDateKey } from '../utils/weightTracking';
 
 describe('WorkoutExportDrawer', () => {
   it('validates and submits an inclusive custom date range', async () => {
@@ -34,5 +36,22 @@ describe('WorkoutExportDrawer', () => {
     fireEvent.click(exportButton);
 
     await waitFor(() => expect(onExport).toHaveBeenCalledWith('training-block', undefined, 'block-1'));
+  });
+
+  it('selects an active training block when blocks finish loading', async () => {
+    const today = getLocalDateKey();
+    const activeBlock = { id: 'active', name: 'Current Phase', start_date: addDays(today, -2), planned_end_date: addDays(today, 2), effective_end_date: null };
+    const oldBlock = { id: 'old', name: 'Old Phase', start_date: addDays(today, -20), planned_end_date: addDays(today, -10), effective_end_date: null };
+    const onExport = jest.fn().mockResolvedValue(true);
+    const onClose = jest.fn();
+    const { rerender } = render(<WorkoutExportDrawer isOpen onClose={onClose} onExport={onExport} blocks={[]} blocksLoading />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Training block' }));
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+    rerender(<WorkoutExportDrawer isOpen onClose={onClose} onExport={onExport} blocks={[oldBlock, activeBlock]} />);
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Training block' })).toHaveValue('active'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(onExport).toHaveBeenCalledWith('training-block', undefined, 'active'));
   });
 });
