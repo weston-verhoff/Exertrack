@@ -117,10 +117,28 @@ it('skips to the next set and completes sets with the shared control', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
   await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-2', completed: true }));
   fireEvent.focus(screen.getByRole('spinbutton', { name: 'Set 1 reps' }));
-  await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Set 1 weight' }).closest('.active-workout__set')).toHaveAttribute('aria-current', 'step'));
-  fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
+  expect(screen.getByRole('spinbutton', { name: 'Set 1 weight' }).closest('.active-workout__set')).not.toHaveAttribute('aria-current');
+  fireEvent.click(screen.getByRole('button', { name: 'Mark completed set 1' }));
   await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'All sets handled' })).toBeDisabled());
+});
+
+it('keeps the summary on the current set while editing a different set', async () => {
+  jest.mocked(fetchWorkoutById).mockResolvedValue({ data: { id: 'workout-1', date: '2026-12-14', status: 'in_progress', workout_exercises: [{ id: 'entry-1', exercise_id: 'bench', order: 0, exercise: { id: 'bench', name: 'Bench Press', exercise_type: 'strength', target_muscle: 'Chest' }, workout_sets: [
+    { id: 'set-1', set_number: 1, completed: false, reps: 8, weight: 100 },
+    { id: 'set-2', set_number: 2, completed: false, reps: 10, weight: 110 },
+  ] }] }, error: null });
+  render(<ActiveWorkout />);
+  await screen.findByRole('heading', { name: 'Bench Press' });
+  const secondReps = screen.getByRole('spinbutton', { name: 'Set 2 reps' });
+  fireEvent.focus(secondReps);
+  fireEvent.change(secondReps, { target: { value: '12' } });
+
+  expect(screen.getByRole('spinbutton', { name: 'Set 1 weight' }).closest('.active-workout__set')).toHaveAttribute('aria-current', 'step');
+  expect(secondReps.closest('.active-workout__set')).not.toHaveAttribute('aria-current');
+  expect(within(screen.getByRole('region', { name: 'Workout progress' })).getByText('Set 1')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Complete Set' }));
+  await waitFor(() => expect(updateWorkoutSetCompletion).toHaveBeenCalledWith({ setId: 'set-1', completed: true }));
 });
 
 it('shows every exercise and lets users complete, undo, and edit out of order', async () => {
