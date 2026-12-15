@@ -42,7 +42,7 @@
 
 .onboarding-preferences { display: grid; gap: 0.4rem; }
 .onboarding-actions { display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 2rem; }
-.onboarding-actions--three { justify-content: space-between; flex-wrap: wrap; }
+.onboarding-actions--final { justify-content: space-between; flex-wrap: wrap; }
 .onboarding-error { margin: 1rem 0 0; color: var(--color-on-feedback-danger); text-align: center; }
 .onboarding-sign-in { display: flex; justify-content: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--_context-border); }
 
@@ -50,5 +50,5 @@
   .onboarding-name-grid { grid-template-columns: 1fr; }
   .onboarding-theme-grid { gap: 0.45rem; }
   .onboarding-theme-preview { height: 58px; }
-  .onboarding-actions--three .workout-button:last-child { flex: 1 1 100%; }
+  .onboarding-actions--final .workout-button:last-child { flex: 1 1 100%; }
 }

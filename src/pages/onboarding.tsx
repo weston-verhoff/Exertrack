@@ -167,9 +167,8 @@ export default function Onboarding() {
               </fieldset>
             </div>
 
-            <div className="onboarding-actions onboarding-actions--three">
+            <div className="onboarding-actions onboarding-actions--final">
               <WorkoutButton label="Back" icon={<ArrowLeft size={18} />} variant="secondary" onClick={() => setStep(1)} disabled={saving} />
-              <WorkoutButton label="Skip" variant="secondary" onClick={() => void finish()} disabled={saving} />
               <WorkoutButton label="Start My Journey" loading={saving} loadingLabel="Saving..." onClick={() => void finish()} />
             </div>
           </>
