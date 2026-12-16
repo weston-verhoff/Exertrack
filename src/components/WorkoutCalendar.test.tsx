@@ -264,6 +264,9 @@ describe('WorkoutCalendar', () => {
 
     await waitFor(() => expect(onExportSelected).toHaveBeenCalledWith(['workout-1']));
     expect(screen.getByRole('button', { name: 'Export' })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
   });
 
   it('keeps calendar day gaps when moving workouts across months and a daylight saving change', () => {

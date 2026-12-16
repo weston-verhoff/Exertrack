@@ -380,7 +380,7 @@ export function WorkoutCalendar({
                 setMoveDate(Array.from(selectedWorkouts.values()).map(workout => workout.date).sort()[0]);
                 setShowMoveDrawer(true);
               }} />
-              <WorkoutButton label="Cancel" variant="quiet" disabled={selectionBusy} size="sm" onClick={cancelSelection} />
+              <WorkoutButton label="Done" variant="quiet" disabled={selectionBusy} size="sm" onClick={cancelSelection} />
               <WorkoutButton label="Delete" variant="secondary" intent="danger" disabled={selectedWorkouts.size === 0 || selectionBusy} size="sm" onClick={() => setShowDeleteDialog(true)} />
             </div>
           )}
