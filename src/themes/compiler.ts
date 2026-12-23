@@ -150,10 +150,21 @@ export function compileTheme(definition: ThemeDefinition): CompiledTheme {
   alias('interactive-selected', 'accent-primary-subtle'); alias('on-interactive-selected', 'on-accent-primary-subtle'); alias('border-selected', 'border-accent-primary');
   color('transparent', 'rgba(0, 0, 0, 0)', 'surface');
   color('overlay-backdrop', rgba(seeds.canvas, dark ? 0.76 : 0.65), 'canvas');
-  ['primary', 'secondary', 'success'].forEach((name, i) => {
-    const chart = fit(source(name as FamilyName), surfaceBackdrops, 3, `Chart ${i + 1}`, name);
-    color(`chart-series-${i + 1}`, chart, name, 'Chart stroke contrast');
-    color(`chart-series-${i + 1}-fill`, rgba(chart, 0.12), name, 'Decorative chart fill');
+  // Preserve the three existing series, then rotate seed hues for four more
+  // distinct, theme-derived positions in dense distributions.
+  const chartSeeds: { family: FamilyName; rotation: number }[] = [
+    { family: 'primary', rotation: 0 }, { family: 'secondary', rotation: 0 },
+    { family: 'success', rotation: 0 }, { family: 'danger', rotation: 0 },
+    { family: 'primary', rotation: 90 }, { family: 'primary', rotation: 200 },
+    { family: 'success', rotation: 180 },
+  ];
+  chartSeeds.forEach(({ family, rotation }, i) => {
+    const seed = source(family);
+    const [lightness, chroma, hue] = toLch(seed);
+    const input = rotation ? fromLch([lightness, chroma, (hue + rotation) % 360]) : seed;
+    const chart = fit(input, surfaceBackdrops, 3, `Chart ${i + 1}`, family);
+    color(`chart-series-${i + 1}`, chart, family, 'Chart stroke contrast');
+    color(`chart-series-${i + 1}-fill`, rgba(chart, 0.12), family, 'Decorative chart fill');
     surfaceNames.forEach(bg => need(bg, `chart-series-${i + 1}`, 3, 'Chart stroke'));
   });
   const shadowLevels = { subtle: 0.08, soft: 0.14, medium: 0.18, strong: 0.28, 'button-inset': 0.06, 'button-hover-inset': 0.1, 'button-pressed': 0.16, 'control-inset': 0.06 };

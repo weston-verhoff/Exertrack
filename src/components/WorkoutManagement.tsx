@@ -11,6 +11,7 @@ import { supabase } from '../supabase/client';
 import { WorkoutButton } from './WorkoutButton';
 import { WorkoutNotesEditor } from './WorkoutNotesEditor';
 import { WorkoutStartCard } from './WorkoutProgressBanner';
+import { WorkoutVolume } from './WorkoutVolume';
 
 interface Props {
   workoutId: string; date: string; status?: string; notes?: string | null;
@@ -75,12 +76,6 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
     catch { return false; }
   })();
   const unit = getWeightUnitLabel(user ? getAccountSettings(user).weightSystem : 'imperial');
-  const strength = exercises.filter(ex => ex.exercise?.exercise_type !== 'cardio');
-  const byMuscle = strength.reduce<Record<string, number>>((counts, ex) => {
-    const muscle = ex.exercise?.target_muscle ?? 'Unknown';
-    counts[muscle] = (counts[muscle] ?? 0) + ex.workout_sets.length;
-    return counts;
-  }, {});
 
   const openExecution = () => {
     if (onStartExecution) onStartExecution(); else { onClose?.(); navigate(`/workout/${workoutId}/active`); }
@@ -223,7 +218,7 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
       })}
     </section>
     <section className="workout-details__section workout-details__section--notes"><header className="workout-details__section-header"><h2 className="workout-details__section-title">Workout Notes</h2></header><WorkoutNotesEditor value={notes} onChange={onNotesChange} disabled={isSaving} /></section>
-    <div className="workout-management__summary"><section className="workout-details__section"><h2>Sets by Muscle Group</h2><ul>{Object.entries(byMuscle).map(([muscle, count]) => <li key={muscle}>{muscle}: {count}</li>)}</ul></section><section className="workout-details__section"><h2>Sets by Exercise</h2><ul>{strength.map(ex => <li key={ex.id}>{ex.exercise?.name}: {ex.workout_sets.length}</li>)}</ul></section>{exercises.some(ex => ex.exercise?.exercise_type === 'cardio') && <section className="workout-details__section"><h2>Cardio Summary</h2><ul>{exercises.filter(ex => ex.exercise?.exercise_type === 'cardio').map(ex => <li key={ex.id}>{ex.exercise?.name}: {ex.workout_sets.length} {ex.exercise?.track_laps ? 'segments' : 'session'} · {Math.round(ex.workout_sets.reduce((sum, set) => sum + Number(set.duration_seconds ?? 0), 0) / 60)} min</li>)}</ul></section>}</div>
+    <div className="workout-management__summary"><WorkoutVolume exercises={exercises} />{exercises.some(ex => ex.exercise?.exercise_type === 'cardio') && <section className="workout-details__section"><h2>Cardio Summary</h2><ul>{exercises.filter(ex => ex.exercise?.exercise_type === 'cardio').map(ex => <li key={ex.id}>{ex.exercise?.name}: {ex.workout_sets.length} {ex.exercise?.track_laps ? 'segments' : 'session'} · {Math.round(ex.workout_sets.reduce((sum, set) => sum + Number(set.duration_seconds ?? 0), 0) / 60)} min</li>)}</ul></section>}</div>
     <div className="workout-management__footer"><WorkoutButton label={isSaving ? 'Saving...' : 'Save Changes'} variant="secondary" onClick={() => { void onSave(); }} disabled={isSaving || busy} /><details className="workout-management__more" data-placement={moreActionsAbove ? 'above' : 'below'} onToggle={event => positionMoreActions(event.currentTarget)}><summary><MoreHorizontal size={18} aria-hidden="true" /> More actions</summary><div className="workout-management__more-menu"><button type="button" onClick={() => { void duplicate(); }} disabled={busy}>Duplicate Workout</button><button type="button" onClick={() => { void createTemplate(); }} disabled={busy}>Create Template</button><button type="button" onClick={onDelete}>Delete Workout</button></div></details></div>
     {conflict && <div className="workout-management__dialog-backdrop"><div className="workout-management__dialog" role="dialog" aria-modal="true" aria-labelledby="active-workout-conflict-title" aria-describedby="active-workout-conflict-description"><h2 id="active-workout-conflict-title">Close active Workout?</h2><p id="active-workout-conflict-description">You have a workout from {formatWorkoutDate(conflict.date)} that's in progress, what would you like to do?</p><div className="workout-management__dialog-actions"><button type="button" onClick={() => { void resolveConflict('completed'); }} disabled={busy}>Mark Completed</button><button type="button" onClick={() => { void resolveConflict('scheduled'); }} disabled={busy}>Mark Scheduled</button><button type="button" onClick={() => { setConflict(null); setPendingAction(null); }} disabled={busy} autoFocus>Cancel</button></div></div></div>}
   </div>;

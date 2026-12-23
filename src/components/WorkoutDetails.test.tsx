@@ -118,15 +118,12 @@ describe('WorkoutDetails layout', () => {
     renderDetails(strengthExercise, true);
 
     const exercises = screen.getByRole('heading', { name: 'Exercises' });
-    const muscleSets = screen.getByRole('heading', { name: 'Sets by Muscle Group' });
-    const exerciseSets = screen.getByRole('heading', { name: 'Sets by Exercise' });
+    const volume = screen.getByRole('heading', { name: 'Workout Volume' });
 
-    expect(exercises.compareDocumentPosition(muscleSets)).toBe(
+    expect(exercises.compareDocumentPosition(volume)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
-    expect(muscleSets.compareDocumentPosition(exerciseSets)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
+    expect(screen.queryByRole('heading', { name: 'Sets by Exercise' })).not.toBeInTheDocument();
   });
 
   it('shows the workout note editor between exercises and training summaries', () => {
@@ -149,9 +146,9 @@ describe('WorkoutDetails layout', () => {
 
     const exercises = screen.getByRole('heading', { name: 'Exercises' });
     const notes = screen.getByRole('heading', { name: 'Workout Notes' });
-    const muscleSets = screen.getByRole('heading', { name: 'Sets by Muscle Group' });
+    const volume = screen.getByRole('heading', { name: 'Workout Volume' });
     expect(exercises.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(notes.compareDocumentPosition(muscleSets)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(notes.compareDocumentPosition(volume)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     const editor = screen.getByRole('textbox', { name: 'Notes about this workout' });
     expect(editor).toHaveTextContent('Felt strong today');
@@ -448,8 +445,8 @@ describe('WorkoutDetails training summaries', () => {
 
     renderDetails([running, biking]);
 
-    expect(screen.queryByRole('heading', { name: 'Sets by Muscle Group' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Sets by Exercise' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Workout Volume' })).toBeInTheDocument();
+    expect(screen.getByText(/0 muscle groups/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cardio Summary' })).toBeInTheDocument();
     expect(screen.getByText('Running: Legs → 20 minutes')).toBeInTheDocument();
     expect(screen.getByText('Biking: Legs → 60 minutes')).toBeInTheDocument();
@@ -458,19 +455,17 @@ describe('WorkoutDetails training summaries', () => {
   it('shows strength and cardio summaries for a mixed workout', () => {
     renderDetails([strengthExercise, cardioExercise(false)]);
 
-    expect(screen.getByRole('heading', { name: 'Sets by Muscle Group' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sets by Exercise' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Workout Volume' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cardio Summary' })).toBeInTheDocument();
-    expect(screen.getByText('Chest: 1 set')).toBeInTheDocument();
-    expect(screen.getByText('Bench Press: 1 set')).toBeInTheDocument();
+    expect(screen.getByText('Chest')).toBeInTheDocument();
+    expect(screen.getByText(/1 muscle group/)).toBeInTheDocument();
     expect(screen.getByText('Running: Full Body → 30 minutes')).toBeInTheDocument();
   });
 
   it('shows only strength summaries for a strength-only workout', () => {
     renderDetails(strengthExercise);
 
-    expect(screen.getByRole('heading', { name: 'Sets by Muscle Group' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sets by Exercise' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Workout Volume' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Cardio Summary' })).not.toBeInTheDocument();
   });
 });

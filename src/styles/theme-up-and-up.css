@@ -21,6 +21,14 @@
   --color-chart-series-2-fill: rgba(203, 105, 0, 0.12);
   --color-chart-series-3: #327052;
   --color-chart-series-3-fill: rgba(50, 112, 82, 0.12);
+  --color-chart-series-4: #b63f48;
+  --color-chart-series-4-fill: rgba(182, 63, 72, 0.12);
+  --color-chart-series-5: #9f415c;
+  --color-chart-series-5-fill: rgba(159, 65, 92, 0.12);
+  --color-chart-series-6: #00766e;
+  --color-chart-series-6-fill: rgba(0, 118, 110, 0.12);
+  --color-chart-series-7: #8a5043;
+  --color-chart-series-7-fill: rgba(138, 80, 67, 0.12);
   --color-content-muted: #535f6c;
   --color-content-secondary: #535f6c;
   --color-feedback-danger-border: #b63f48;

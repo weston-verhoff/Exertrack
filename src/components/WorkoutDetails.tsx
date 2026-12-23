@@ -3,6 +3,7 @@ import '../styles/metric-fields.css';
 import { WorkoutButton } from './WorkoutButton';
 import { WorkoutProgressBanner } from './WorkoutProgressBanner';
 import { WorkoutNotesEditor } from './WorkoutNotesEditor';
+import { WorkoutVolume } from './WorkoutVolume';
 import { supabase } from '../supabase/client'
 import { WorkoutExercise, WorkoutSet } from '../types/workout';
 import { useAuth } from '../context/AuthContext';
@@ -19,8 +20,6 @@ import { getAccountSettings } from '../services/accountService';
 import { getDefaultDistanceUnit, getWeightUnitLabel } from '../utils/unitPreferences';
 import { useSystemAlerts } from '../context/SystemAlertContext';
 import {
-  BarChart3,
-  Brain,
   CalendarCheck,
   CheckCircle2,
   Copy,
@@ -243,25 +242,9 @@ export function WorkoutDetails({
 	}));
 
 
-  const strengthExercises = exercises.filter(
-    we => we.exercise?.exercise_type === 'strength'
-  );
   const cardioExercises = exercises.filter(
     we => we.exercise?.exercise_type === 'cardio'
   );
-
-  const setsByExercise = strengthExercises.map(we => {
-    return {
-      name: we.exercise?.name ?? 'Unknown',
-      sets: we.workout_sets.length,
-    };
-  });
-
-  const setsByMuscle: Record<string, number> = {};
-  strengthExercises.forEach(we => {
-    const muscle = we.exercise?.target_muscle ?? 'Unknown';
-    setsByMuscle[muscle] = (setsByMuscle[muscle] || 0) + we.workout_sets.length;
-  });
 
   const cardioSummary = cardioExercises.map(we => {
     const durationSeconds = we.workout_sets.reduce(
@@ -605,39 +588,7 @@ export function WorkoutDetails({
       </section>
 
         <div className="workout-details__summaries">
-        {strengthExercises.length > 0 && (
-        <section className="workout-details__section">
-        <header className="workout-details__section-header">
-          <h2 className="workout-details__section-title">
-            <Brain aria-hidden="true" size={24} /> Sets by Muscle Group
-          </h2>
-        </header>
-	      <ul>
-	        {Object.entries(setsByMuscle).map(([muscle, sets]) => (
-	          <li key={muscle}>
-	            {muscle}: {sets} {sets === 1 ? 'set' : 'sets'}
-	          </li>
-	        ))}
-	      </ul>
-        </section>
-        )}
-
-        {strengthExercises.length > 0 && (
-        <section className="workout-details__section">
-        <header className="workout-details__section-header">
-          <h2 className="workout-details__section-title">
-            <BarChart3 aria-hidden="true" size={24} /> Sets by Exercise
-          </h2>
-        </header>
-	      <ul>
-	        {setsByExercise.map((exercise, i) => (
-	          <li key={i}>
-	            {exercise.name}: {exercise.sets} {exercise.sets === 1 ? 'set' : 'sets'}
-	          </li>
-	        ))}
-	      </ul>
-        </section>
-        )}
+        <WorkoutVolume exercises={exercises} />
 
         {cardioExercises.length > 0 && (
         <section className="workout-details__section">
