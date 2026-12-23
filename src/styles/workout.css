@@ -42,7 +42,7 @@
 .active-workout__header, .active-workout__exercise-heading, .active-workout__footer {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
 }
-.workout-management__header { padding: 1rem; border-radius: 12px; background: var(--_context-surface-raised); }
+.workout-management__header { padding: 1rem; border: 1px solid var(--_context-border); border-radius: 12px; background: var(--_context-surface-raised); }
 .workout-management__primary { display: flex; justify-content: flex-start; }
 .workout-management__primary > .workout-progress { width: 100%; }
 .workout-management__exercise { padding: 0.8rem 0; border-top: 1px solid var(--_context-border); }

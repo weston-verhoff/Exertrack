@@ -193,7 +193,7 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
       <div className="workout-details__status"><label htmlFor={`workout-status-${workoutId}`}>Status</label><select id={`workout-status-${workoutId}`} aria-label="Workout status" value={lifecycleStatus} disabled={busy || !userId} onChange={event => { void changeStatus(event.target.value); }}><option value="scheduled">Scheduled</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></div>
     </header>
     {!isCompleted && <div className="workout-management__primary"><WorkoutStartCard exercises={exercises} weightUnit={unit} busy={busy || !userId} actionLabel={busy ? 'Opening...' : lifecycleStatus === 'in_progress' || legacyInProgress ? 'Resume' : 'Start'} onStart={() => { void requestActivation('start'); }} /></div>}
-    <section className="workout-details__section"><div className="workout-management__section-heading"><h2>Exercises</h2><WorkoutButton label="Edit Workout" variant="secondary" onClick={() => navigate(`/plan?importWorkout=${workoutId}`)} /></div>
+    <section className="workout-details__section"><header className="workout-details__section-header workout-management__section-heading"><h2 className="workout-details__section-title">Exercises</h2><WorkoutButton label="Edit Workout" variant="secondary" onClick={() => navigate(`/plan?importWorkout=${workoutId}`)} /></header>
       {exercises.length === 0 && <p>No exercises added yet.</p>}
       {historyError && <p className="workout-management__history-error">Previous performance unavailable.</p>}
       {exercises.map(ex => {
