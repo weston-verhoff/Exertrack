@@ -61,7 +61,7 @@
   position: sticky;
   top: 88px;
   display: flex;
-  min-height: 420px;
+  min-height: 0;
   padding: 1.25rem;
   flex-direction: column;
   justify-content: space-between;
@@ -206,11 +206,6 @@
   height: 100%;
   margin: 0;
   place-items: center;
-}
-
-.weight-tracking__intro {
-  margin: -0.5rem 0 1rem;
-  color: var(--_context-content-muted);
 }
 
 .weight-tracking__actions,

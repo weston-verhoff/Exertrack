@@ -329,9 +329,6 @@ export function WeightTrackingSection({
       <div className="account-section__heading">
         <div>
           <h2>Weight Tracking</h2>
-          <p className="weight-tracking__intro">
-            Track body weight over time in your preferred unit.
-          </p>
         </div>
       </div>
       <div
@@ -340,6 +337,10 @@ export function WeightTrackingSection({
         aria-label="Body weight chart"
         role="group"
       >
+        <div className="weight-tracking__current" aria-label="Current trend weight">
+          <span>Current trend</span>
+          <strong>{actualTrend === null ? '—' : `${formatWeightDisplay(actualTrend, weightSystem)} ${unit}`}</strong>
+        </div>
         <div className="account-chart__plot">
           {loading ? (
             <ChartSkeleton />
@@ -382,8 +383,8 @@ export function WeightTrackingSection({
           )}
         </div>
       </div>
-      {activeBlock && plannedTrend !== null && <div className="weight-tracking__plan-feedback" aria-label="Training block weight plan" role="group">
-        <strong>{activeBlock.name} weight plan</strong>
+      {activeBlock && plannedTrend !== null && <details className="weight-tracking__plan-feedback" aria-label="Training block weight plan">
+        <summary>{activeBlock.name} weight plan</summary>
         <span>Planned trend today: {formatWeightDisplay(plannedTrend, weightSystem)} {unit}</span>
         {actualTrend !== null && <span>Actual trend: {formatWeightDisplay(actualTrend, weightSystem)} {unit} · Difference: {formatWeightDisplay(actualTrend - plannedTrend, weightSystem)} {unit}</span>}
         {actualTrend !== null && startTrend !== null && measuredDuringBlock.length > 0 && <span>Actual change: {formatWeightDisplay(actualTrend - startTrend, weightSystem)} {unit}</span>}
@@ -391,13 +392,12 @@ export function WeightTrackingSection({
         {actualWeeklyRate !== null && <span>Actual weekly change: {formatWeightDisplay(actualWeeklyRate, weightSystem)} {unit}/week</span>}
         {activeBlock.weekly_rate_kg !== null && <span>Target weekly change: {formatWeightDisplay(activeBlock.weekly_rate_kg, weightSystem)} {unit}/week</span>}
         {projectedEnd !== null && <span>Projected ending weight: {formatWeightDisplay(projectedEnd, weightSystem)} {unit}</span>}
-      </div>}
+      </details>}
       <div className="weight-tracking__actions">
         <WorkoutButton label="Add Weigh-in" onClick={openAdd} />
         <WorkoutButton label="Edit Weigh-ins" variant="secondary" onClick={() => setDrawerMode('history')} />
         <WorkoutButton label="Export Weight Data" icon={<Download size={18} />} variant="secondary" onClick={exportWeightData} />
       </div>
-
       <Drawer
         isOpen={drawerMode !== 'closed'}
         onClose={closeDrawer}

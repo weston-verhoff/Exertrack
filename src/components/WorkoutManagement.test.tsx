@@ -115,6 +115,16 @@ it('starts the same workout after persisting prescribed targets', async () => {
   expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1/active');
 });
 
+it('starts from the Home action through the existing activation flow', async () => {
+  jest.mocked(saveWorkout).mockResolvedValue({ data: null, error: null });
+  jest.mocked(updateWorkoutStatus).mockResolvedValue({ data: null, error: null });
+  render(<WorkoutManagement autoStart workoutId="workout-1" date="2026-12-14" status="scheduled" exercises={[]} onDateChange={jest.fn()} onSave={jest.fn()} onStatusChange={jest.fn()} onDelete={jest.fn()} />);
+
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1/active'));
+  expect(fetchOtherInProgressWorkout).toHaveBeenCalledTimes(1);
+  expect(saveWorkout).toHaveBeenCalledWith(expect.objectContaining({ workoutId: 'workout-1', onlyExistingSets: true }));
+});
+
 it.each(['completed', ' Completed '])('hides the Start card for a %s workout and shows recorded results', status => {
   render(<WorkoutManagement workoutId="workout-1" date="2026-12-14" status={status} exercises={[{
     id: 'entry-1', exercise_id: 'bench', order: 0,

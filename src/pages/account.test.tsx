@@ -242,91 +242,14 @@ describe('AccountPage custom exercise editor', () => {
     });
   });
 
-  it('charts strength training as set counts', async () => {
-    (fetchAnalyticsWorkouts as jest.Mock).mockResolvedValue({
-      data: [
-        {
-          id: 'workout-1',
-          date: '2026-09-20',
-          workout_exercises: [
-            {
-              sets: 2,
-              reps: 10,
-              weight: 200,
-              exercise: { name: 'Bench Press', target_muscle: 'Chest', exercise_type: 'strength' },
-              workout_sets: [
-                { set_number: 1, reps: 10, weight: 200 },
-                { set_number: 2, reps: 8, weight: 225 },
-              ],
-            },
-          ],
-        },
-      ],
-      error: null,
-    });
-
+  it('keeps training sections off Account', async () => {
     renderAccountPage();
-
-    const chart = await screen.findByTestId('chart');
-    expect(chart).toHaveAttribute('data-label', 'Total Sets');
-    expect(chart).toHaveAttribute('data-values', '[2]');
-    expect(chart).toHaveAttribute('data-datasets', '["Total Sets","14-day EMA"]');
-    expect(screen.getByLabelText('Strength sets chart')).toContainElement(chart);
-  });
-
-  it('groups sets into configured weeks and adds a smooth time-aware EMA', async () => {
-    (getAccountSettings as jest.Mock).mockReturnValue({
-      firstName: 'Alex',
-      lastName: '',
-      startOfWeek: 6,
-      distanceSystem: 'imperial',
-      weightSystem: 'imperial',
-      theme: 'default',
-    });
-    const workout = (id: string, date: string, setCount: number) => ({
-      id,
-      date,
-      workout_exercises: [{
-        sets: setCount,
-        reps: 10,
-        weight: 200,
-        workout_sets: Array.from({ length: setCount }, (_, index) => ({ set_number: index + 1, completed: true })),
-        exercise: { name: 'Bench Press', target_muscle: 'Chest', exercise_type: 'strength' },
-      }],
-    });
-    (fetchAnalyticsWorkouts as jest.Mock).mockResolvedValue({
-      data: [
-        workout('1', '2026-08-01', 2),
-        workout('2', '2026-08-07', 3),
-        workout('3', '2026-08-08', 6),
-        workout('4', '2026-08-15', 7),
-        workout('5', '2026-08-22', 8),
-        workout('6', '2026-08-29', 9),
-      ],
-      error: null,
-    });
-
-    renderAccountPage();
-    await screen.findByTestId('chart');
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-
-    await waitFor(() => {
-      const chart = screen.getByTestId('chart');
-      expect(chart).toHaveAttribute('data-labels', '["8/1–8/7","8/8–8/14","8/15–8/21","8/22–8/28","8/29–9/4"]');
-      expect(chart).toHaveAttribute('data-values', '[5,6,7,8,9]');
-      expect(chart).toHaveAttribute('data-datasets', '["Total Sets","14-day EMA"]');
-      expect(chart).toHaveAttribute('data-raw-order', '2');
-      const trend = JSON.parse(chart.getAttribute('data-trend') ?? '{}');
-      expect(trend.data).toEqual([5, 5.293, 5.793, 6.439, 7.189]);
-      expect(trend).toEqual(expect.objectContaining({
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        cubicInterpolationMode: 'monotone',
-        tension: 0.35,
-        order: 1,
-      }));
-      expect(trend).not.toHaveProperty('borderDash');
-    });
+    await screen.findByRole('heading', { name: 'Custom Exercises' });
+    expect(screen.queryByText('Training Volume')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('training-blocks')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('weight-tracking')).not.toBeInTheDocument();
+    expect(fetchAnalyticsWorkouts).not.toHaveBeenCalled();
+    expect(fetchWorkoutOverview).not.toHaveBeenCalled();
   });
 
   it('creates a reusable template tag from the empty template tags section', async () => {

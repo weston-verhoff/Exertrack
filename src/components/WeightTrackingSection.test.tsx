@@ -7,6 +7,8 @@ import {
   updateWeightEntry,
 } from '../services/weightService';
 import { WeightTrackingSection } from './WeightTrackingSection';
+import { addDays } from '../utils/trainingBlocks';
+import { getLocalDateKey } from '../utils/weightTracking';
 
 jest.mock('react-chartjs-2', () => ({
   Line: ({ data, options }: { data: any; options: any }) => {
@@ -88,10 +90,33 @@ describe('WeightTrackingSection', () => {
     });
   });
 
+  it('shows all weight actions below a closed, expandable block plan', async () => {
+    const today = getLocalDateKey();
+    const end = addDays(today, 7);
+    const block: any = {
+      id: 'block-1', name: 'Bulk', start_date: today, planned_end_date: end, effective_end_date: null,
+      starting_weight_kg: 79, weekly_rate_kg: 0.1,
+      segments: [{ id: 'segment-1', block_id: 'block-1', anchor_date: today, end_date: end, anchor_weight_kg: 79, rate_kg_per_week: 0.1, created_at: today }],
+    };
+    const { container } = render(<SystemAlertProvider><WeightTrackingSection userId="user-1" weightSystem="imperial" theme="default" blocks={[block]} /></SystemAlertProvider>);
+    await screen.findByTestId('weight-chart');
+
+    const plan = container.querySelector('details.weight-tracking__plan-feedback') as HTMLDetailsElement;
+    const actions = container.querySelector('.weight-tracking__actions')!;
+    expect(plan).not.toHaveAttribute('open');
+    expect(plan.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('More weight options')).not.toBeInTheDocument();
+    expect(within(actions as HTMLElement).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Add Weigh-in', 'Edit Weigh-ins', 'Export Weight Data']);
+    fireEvent.click(screen.getByText('Bulk weight plan'));
+    expect(plan).toHaveAttribute('open');
+  });
+
   it('charts only the latest same-day entry in the preferred unit', async () => {
     renderSection();
 
     const chart = await screen.findByTestId('weight-chart');
+    expect(within(screen.getByRole('group', { name: 'Body weight chart' })).getByLabelText('Current trend weight')).toBeInTheDocument();
+    expect(screen.queryByText('Track body weight over time in your preferred unit.')).not.toBeInTheDocument();
     expect(chart).toHaveTextContent('Body Weight (lbs)');
     expect(chart).toHaveAttribute('data-x-scale', 'linear');
     expect(chart).toHaveAttribute('data-first-date', 'Sep 20, 2026');

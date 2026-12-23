@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { WorkoutExercise, WorkoutSet } from '../types/workout';
@@ -18,7 +18,7 @@ interface Props {
   onDateChange: (date: string) => void; onNotesChange?: (notes: string) => void;
   onSave: () => Promise<boolean>; onStatusChange: (status: string) => void;
   onOtherWorkoutStatusChange?: (workoutId: string, status: string) => void;
-  onDelete: () => void; onClose?: () => void; onStartExecution?: () => void; fullPage?: boolean;
+  onDelete: () => void; onClose?: () => void; onStartExecution?: () => void; fullPage?: boolean; autoStart?: boolean;
 }
 
 function target(set: WorkoutSet, cardio: boolean, unit: string, status: string) {
@@ -44,7 +44,7 @@ function formatWorkoutDate(date: string) {
   return parts ? `${parts[2]}/${parts[3]}/${parts[1]}` : date;
 }
 
-export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes, exercises, isSaving, onDateChange, onNotesChange, onSave, onStatusChange, onOtherWorkoutStatusChange, onDelete, onClose, onStartExecution, fullPage }: Props) {
+export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes, exercises, isSaving, onDateChange, onNotesChange, onSave, onStatusChange, onOtherWorkoutStatusChange, onDelete, onClose, onStartExecution, fullPage, autoStart = false }: Props) {
   const navigate = useNavigate();
   const { user, userId } = useAuth();
   const { showAlert } = useSystemAlerts();
@@ -54,6 +54,7 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
   const [pendingAction, setPendingAction] = useState<'start' | 'status' | null>(null);
   const [history, setHistory] = useState<Record<string, PreviousExercisePerformance>>({});
   const [historyError, setHistoryError] = useState(false);
+  const autoStartRequested = useRef(false);
   const lifecycleStatus = (status ?? 'scheduled').trim().toLowerCase();
   const isCompleted = lifecycleStatus === 'completed';
   const exerciseKey = Array.from(new Set(exercises.map(ex => ex.exercise_id))).join('|');
@@ -115,6 +116,15 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
       await activate(action);
     } finally { setBusy(false); }
   };
+
+  useEffect(() => {
+    if (autoStart && !autoStartRequested.current) {
+      autoStartRequested.current = true;
+      void requestActivation('start');
+    }
+    // Run once when the management view opens; activation handles conflicts and loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, workoutId]);
 
   const changeStatus = async (nextStatus: string) => {
     if (!userId || busy || nextStatus === lifecycleStatus) return;

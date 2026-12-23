@@ -143,6 +143,7 @@ return (
 
 <WorkoutManagement
 fullPage
+autoStart={new URLSearchParams(window.location.search).get('start') === '1'}
 workoutId={workout.id}
 date={workout.date}
 notes={workout.notes}

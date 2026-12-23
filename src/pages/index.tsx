@@ -15,6 +15,7 @@ import {
 } from '../services/workoutService';
 import { confirmAndDeleteWorkout } from '../utils/workoutActions';
 import { useSystemAlerts } from '../context/SystemAlertContext';
+import { TrainingDashboard } from '../components/TrainingDashboard';
 
 export default function Dashboard() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
@@ -150,8 +151,8 @@ export default function Dashboard() {
     };
   }, [scheduledWorkouts.length]);
 
-  const nextWorkoutId = scheduledWorkouts[0]?.id;
-	const nextWorkout = scheduledWorkouts[0];
+  const nextWorkout = scheduledWorkouts.find(workout => workout.status === 'in_progress') ?? scheduledWorkouts[0];
+  const nextWorkoutId = nextWorkout?.id;
 	const hasScheduledWorkouts = scheduledWorkouts.length > 0;
 
   const renderEmptyWorkoutCard = (className?: string) => (
@@ -202,6 +203,7 @@ export default function Dashboard() {
 
   return (
     <div className="clearfix global-header-offset">
+      <TrainingDashboard>
       <div className="dashboardHero page-hero-surface">
 				<div className="dash-content">
 					<div
@@ -212,12 +214,12 @@ export default function Dashboard() {
 					<div className="dashboard-buttons">
 					{nextWorkoutId && (
 					  <WorkoutButton
-					    label="Next Workout"
+					    label={nextWorkout?.status === 'in_progress' ? 'Resume Workout' : 'Start Workout'}
 							size="lg"
 					    icon=""
 						    variant="primary"
 							tone="workout"
-					    onClick={() => navigate(`/workout/${nextWorkoutId}`)}
+					    onClick={() => navigate(nextWorkout?.status === 'in_progress' ? `/workout/${nextWorkoutId}/active` : `/workout/${nextWorkoutId}?start=1`)}
 					  />
 					)}
 
@@ -255,6 +257,7 @@ export default function Dashboard() {
           renderEmptyWorkoutCard('empty-workout-card--hero')
         )}
       </div>
+      </TrainingDashboard>
       {loading ? (
         <section className="past-workout-container">
           <WorkoutCardSkeletonGrid rows={2} label="Loading home workouts" />
@@ -262,7 +265,7 @@ export default function Dashboard() {
       ) : (
         <>
           {/* FUTURE WORKOUTS with drag scrolling */}
-					{hasScheduledWorkouts && (
+					{scheduledWorkouts.some(workout => workout.id !== nextWorkoutId) && (
 					<section className="future-workouts" aria-labelledby="future-workouts-title">
 					<div className="workouts-header">
 						<h2 className="headline font-black" id="future-workouts-title">Future Workouts</h2>
@@ -290,7 +293,7 @@ export default function Dashboard() {
 					  }}
 					>
 
-					{scheduledWorkouts.map((w) => (
+					{scheduledWorkouts.filter(w => w.id !== nextWorkoutId).map((w) => (
 							<WorkoutCard
 								key={w.id}
 								workout={w}
@@ -314,7 +317,7 @@ export default function Dashboard() {
           {/* COMPLETED WORKOUTS */}
           <section className="past-workout-container">
 					<div className="workouts-header">
-			<h2 className="completed-workouts-heading headline">Finished Workouts</h2>
+			<h2 className="completed-workouts-heading headline">Recent Workouts</h2>
 						<WorkoutButton
 		          label="See All"
 		          icon=""

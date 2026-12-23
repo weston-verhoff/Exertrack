@@ -1,0 +1,31 @@
+.dashboard-overview, .dashboard-progress { width: min(100% - 2rem, 1500px); margin-inline: auto; }
+.clearfix > .dashboardHero { min-height: 0; }
+.clearfix .dashboardHero { width: min(100% - 2rem, 1500px); max-width: none; min-height: 0; margin: 1rem auto 0; padding: 1.5rem; gap: 2rem; border-radius: 1rem; box-sizing: border-box; }
+.clearfix .dashboardHero .dashboard-logo { width: min(220px, 40vw); margin-bottom: .5rem; }
+.clearfix .dashboardHero .workout-card, .clearfix .dashboardHero .empty-workout-card { margin: 0; }
+.clearfix .dashboardHero .empty-workout-card { min-height: 220px; }
+.clearfix .dashboard-buttons { gap: .5rem; }
+.dashboard-overview { padding-top: 1.5rem; }
+.dashboard-overview h1 { margin: 0 0 .75rem; font-family: var(--font-body); }
+.dashboard-stats { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; align-items: baseline; }
+.dashboard-stats > div { display: flex; align-items: baseline; gap: .45rem; }
+.dashboard-stats span { color: var(--_context-content-muted); font-size: .9rem; }
+.dashboard-stats strong { font-size: 1.25rem; }
+.dashboard-stats__lifetime { opacity: .7; }
+.dashboard-progress { padding-block: 1.5rem 2rem; }
+.dashboard-progress .training-block-entry { margin-bottom: 1.5rem; }
+.dashboard-analytics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.dashboard-analytics > section { min-width: 0; }
+.dashboard-analytics .account-chart { min-width: 0; }
+.dashboard-analytics .weight-tracking .account-chart { height: 460px; }
+.dashboard-analytics .account-chart__plot { min-width: 0; }
+.dashboard-analytics .account-section { padding-inline: 0; }
+.dashboard-analytics .account-section h2 { padding: 0; border: 0; }
+.dashboard-analytics .account-chart { box-shadow: none; }
+.weight-tracking__current { display: flex; align-items: baseline; gap: .5rem; margin: .5rem 0; }
+.weight-tracking__current span { color: var(--_context-content-muted); }
+.weight-tracking__current strong { font-size: 1.5rem; }
+.weight-tracking__plan-feedback summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 900px) { .dashboard-analytics { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .clearfix .dashboardHero { flex-direction: column; } }
+@media (max-width: 600px) { .dashboard-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-stats > div { display: grid; gap: 0; } .clearfix .dashboardHero .dashboard-logo { width: 150px; } .dashboard-analytics .weight-tracking .account-chart { height: 380px; } }

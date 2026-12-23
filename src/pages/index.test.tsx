@@ -34,6 +34,10 @@ jest.mock('../components/WorkoutCard', () => ({
   ),
 }));
 
+jest.mock('../components/TrainingDashboard', () => ({
+  TrainingDashboard: ({ children }: any) => <>{children}</>,
+}));
+
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ userId: 'user-1', loading: false }),
 }));
@@ -78,7 +82,7 @@ describe('Dashboard future workouts', () => {
   it('shows the future section when a scheduled workout exists', async () => {
     (fetchWorkoutOverview as jest.Mock).mockResolvedValue({
       data: {
-        scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }],
+        scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }, { id: 'workout-2', name: 'Later', date: '2026-09-22', status: 'scheduled' }],
         completed: [],
         completedCount: 0,
       },
@@ -99,7 +103,7 @@ describe('Dashboard future workouts', () => {
   it('does not capture pointer input that begins on a workout action', async () => {
     (fetchWorkoutOverview as jest.Mock).mockResolvedValue({
       data: {
-        scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }],
+        scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }, { id: 'workout-2', name: 'Later', date: '2026-09-22', status: 'scheduled' }],
         completed: [],
         completedCount: 0,
       },
@@ -122,7 +126,7 @@ describe('Dashboard future workouts', () => {
 
   it('leaves notes resize grips alone, including notes rendered through a drawer portal', async () => {
     (fetchWorkoutOverview as jest.Mock).mockResolvedValue({
-      data: { scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }], completed: [], completedCount: 0 },
+      data: { scheduled: [{ id: 'workout-1', name: 'Tomorrow', date: '2026-09-21', status: 'scheduled' }, { id: 'workout-2', name: 'Later', date: '2026-09-22', status: 'scheduled' }], completed: [], completedCount: 0 },
       error: null,
     });
 
@@ -151,8 +155,8 @@ describe('Dashboard future workouts', () => {
     });
 
     renderDashboard();
-    fireEvent.click(await screen.findByRole('button', { name: 'Next Workout' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Workout' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1');
+    expect(mockNavigate).toHaveBeenCalledWith('/workout/workout-1?start=1');
   });
 });

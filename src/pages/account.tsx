@@ -1,33 +1,11 @@
-import { themeChartPlugin } from '../utils/themeChartPlugin';
 import { THEME_OPTIONS as GENERATED_THEME_OPTIONS } from '../themes/registry.generated';
 import React, { FormEvent, PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CategoryScale,
-  Chart as ChartJS,
-  Filler,
-  Legend,
-  LinearScale,
-  LineElement,
-  PointElement,
-  Title,
-  Tooltip,
-} from 'chart.js';
-import { Line } from 'react-chartjs-2';
 import { ArrowUp, LogOut, Pencil, Plus, Search } from 'lucide-react';
 import { Drawer } from '../components/Drawer';
 import { ExerciseChip } from '../components/ExerciseChip';
 import { ResponsiveSegmentedControl } from '../components/ResponsiveSegmentedControl';
 import { WorkoutButton } from '../components/WorkoutButton';
-import { WorkoutCard } from '../components/WorkoutCard';
-import {
-  ChartSkeleton,
-  WorkoutCardSkeletonGrid,
-} from '../components/LoadingSkeletons';
 import { SwitchField } from '../components/SwitchField';
-import { WeightTrackingSection } from '../components/WeightTrackingSection';
-import { TrainingBlocksFeature } from '../components/TrainingBlocksFeature';
-import { fetchTrainingBlocks } from '../services/trainingBlockService';
-import { TrainingBlock } from '../utils/trainingBlocks';
 import { TagNameDialog } from '../components/TagNameDialog';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -39,24 +17,8 @@ import {
   updateCustomExercise,
   Weekday,
 } from '../services/accountService';
-import {
-  fetchAnalyticsWorkouts,
-  fetchWorkoutOverview,
-  WorkoutDetailSummary,
-} from '../services/workoutService';
-import { confirmAndDeleteWorkout } from '../utils/workoutActions';
-import {
-  getStrengthSetCount,
-  getWeekStartDateKey,
-  getWeeklySummary,
-} from '../utils/accountMetrics';
 import { applyTheme } from '../utils/theme';
 import { getDistanceUnitOptions, normalizeDistanceUnit } from '../utils/unitPreferences';
-import {
-  aggregateChartValues,
-  ChartGranularity,
-  getTimeAwareEma,
-} from '../utils/chartAnalytics';
 import { DistanceUnit } from '../types/workout';
 import { useSystemAlerts } from '../context/SystemAlertContext';
 import {
@@ -68,16 +30,6 @@ import {
 } from '../services/templateTagService';
 import '../styles/account.css';
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-);
 
 const WEEKDAYS: Array<{ value: Weekday; label: string }> = [
   { value: 1, label: 'Mon' },
@@ -107,38 +59,21 @@ const WEIGHT_OPTIONS: Array<{
 
 const THEME_OPTIONS = GENERATED_THEME_OPTIONS;
 
-const CHART_GRANULARITY_OPTIONS: Array<{
-  value: ChartGranularity;
-  label: string;
-}> = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-];
-
 const SECTION_LINKS = [
-  { href: '#recent-workouts', label: 'Recent Workouts' },
-  { href: '#training-analytics', label: 'Analytics' },
-  { href: '#weight-tracking', label: 'Weight Tracking' },
+  { href: '#account-settings', label: 'Profile & Preferences' },
+  { href: '#account-appearance', label: 'Appearance' },
   { href: '#custom-exercises', label: 'Custom Exercises' },
   { href: '#template-tags', label: 'Template Tags' },
-  { href: '#account-settings', label: 'Account Settings' },
 ];
 
 export default function AccountPage() {
   const { user, userId, loading: authLoading, signOut } = useAuth();
-  const [workouts, setWorkouts] = useState<WorkoutDetailSummary[]>([]);
-  const [trainingBlocks, setTrainingBlocks] = useState<TrainingBlock[]>([]);
-  const [blockError, setBlockError] = useState<string | null>(null);
-  const [blocksLoading, setBlocksLoading] = useState(true);
-  const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
   const [customExercises, setCustomExercises] = useState<CustomExercise[]>([]);
   const [templateTags, setTemplateTags] = useState<TemplateTag[]>([]);
   const [editingTemplateTag, setEditingTemplateTag] = useState<TemplateTag | null>(null);
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
   const [newTagDialogOpen, setNewTagDialogOpen] = useState(false);
   const [settings, setSettings] = useState<AccountSettings | null>(null);
-  const [selectedMuscle, setSelectedMuscle] = useState('all');
-  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>('daily');
   const [searchQuery, setSearchQuery] = useState('');
   const [editingExercise, setEditingExercise] = useState<CustomExercise | null>(null);
   const [exerciseDrawerOpen, setExerciseDrawerOpen] = useState(false);
@@ -218,32 +153,16 @@ export default function AccountPage() {
     setLoading(true);
     setPageError(null);
 
-    const [analyticsResult, overviewResult, exercisesResult, tagsResult] = await Promise.all([
-      fetchAnalyticsWorkouts({ userId: currentUserId }),
-      fetchWorkoutOverview({ userId: currentUserId, limitCompleted: 2 }),
+    const [exercisesResult, tagsResult] = await Promise.all([
       fetchCustomExercises({ userId: currentUserId }),
       fetchTemplateTags(currentUserId),
     ]);
-
-    const error = analyticsResult.error ?? overviewResult.error ?? exercisesResult.error ?? tagsResult.error;
+    const error = exercisesResult.error ?? tagsResult.error;
     if (error) setPageError(error);
-
-    setWorkouts(analyticsResult.data ?? []);
-    setRecentWorkouts(overviewResult.data?.completed ?? []);
     setCustomExercises(exercisesResult.data ?? []);
     setTemplateTags(tagsResult.data ?? []);
     setLoading(false);
   }, []);
-
-  const refreshBlocks = useCallback(async () => {
-    if (!userId) return;
-    const result = await fetchTrainingBlocks(userId);
-    if (result.error) setBlockError(result.error);
-    else { setBlockError(null); setTrainingBlocks(result.data ?? []); }
-    setBlocksLoading(false);
-  }, [userId]);
-
-  useEffect(() => { void refreshBlocks(); }, [refreshBlocks]);
 
   useEffect(() => {
     if (user) setSettings(getAccountSettings(user));
@@ -257,79 +176,6 @@ export default function AccountPage() {
     }
     loadAccountData(userId);
   }, [authLoading, loadAccountData, userId]);
-
-  const weekStart = getWeekStartDateKey(settings?.startOfWeek ?? 1);
-  const weeklySummary = getWeeklySummary(workouts, weekStart);
-
-  const muscleGroups = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          workouts.flatMap(workout =>
-            workout.workout_exercises
-              .filter(exercise => exercise.exercise.exercise_type === 'strength')
-              .map(exercise => exercise.exercise.target_muscle)
-          )
-        )
-      ).sort(),
-    [workouts]
-  );
-
-  const chartData = useMemo(() => {
-    // Re-read semantic chart colors whenever the selected theme changes.
-    void settings?.theme;
-    const values = workouts.map(workout => {
-      const setCount = workout.workout_exercises.reduce((total, exercise) => {
-        if (
-          selectedMuscle !== 'all' &&
-          exercise.exercise.target_muscle !== selectedMuscle
-        ) {
-          return total;
-        }
-        return total + getStrengthSetCount(exercise);
-      }, 0);
-      return { date: workout.date, value: setCount };
-    });
-
-    const points = aggregateChartValues(
-      values,
-      chartGranularity,
-      settings?.startOfWeek ?? 1
-    );
-    const setCounts = points.map(point => point.value);
-    const exponentialAverage = getTimeAwareEma(points);
-    const styles = getComputedStyle(document.documentElement);
-    const lineColor = styles.getPropertyValue('--color-chart-series-1').trim();
-    const fillColor = styles.getPropertyValue('--color-chart-series-1-fill').trim();
-    const trendColor = styles.getPropertyValue('--color-chart-series-3').trim() || lineColor;
-
-    return {
-      labels: points.map(point => point.label),
-      datasets: [
-        {
-          label: selectedMuscle === 'all' ? 'Total Sets' : `${selectedMuscle} Sets`,
-          data: setCounts,
-          borderColor: lineColor,
-          backgroundColor: fillColor,
-          fill: false,
-          tension: 0.3,
-          order: 2,
-        },
-        ...(exponentialAverage ? [{
-          label: '14-day EMA',
-          data: exponentialAverage,
-          borderColor: trendColor,
-          backgroundColor: 'transparent',
-          pointRadius: 0,
-          pointHoverRadius: 0,
-          fill: false,
-          cubicInterpolationMode: 'monotone' as const,
-          tension: 0.35,
-          order: 1,
-        }] : []),
-      ],
-    };
-  }, [chartGranularity, selectedMuscle, settings?.startOfWeek, settings?.theme, workouts]);
 
   const filteredExercises = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -460,54 +306,10 @@ export default function AccountPage() {
     setExerciseStatus(null);
   };
 
-  const deleteRecentWorkout = async (workoutId: string) => {
-    if (!userId) return;
-    const { deleted, error } = await confirmAndDeleteWorkout({
-      workoutId,
-      userId,
-      confirmationMessage: 'Delete this workout permanently?',
-    });
-    if (error) {
-      setPageError(error);
-      return;
-    }
-    if (deleted) {
-      setRecentWorkouts(current => current.filter(workout => workout.id !== workoutId));
-      setWorkouts(current => current.filter(workout => workout.id !== workoutId));
-    }
-  };
-
   if (!settings) return <p className="account-loading">Loading account...</p>;
-
-  const firstName = settings.firstName.trim();
 
   return (
     <div id="account-top" className="account-page global-header-offset">
-      <section
-        className="account-hero page-hero-surface"
-        aria-labelledby="account-greeting"
-      >
-        <h1 id="account-greeting">{firstName ? `Hello, ${firstName}!` : 'Hello!'}</h1>
-        <div className="account-stat-grid" aria-label="Workout summary" role="group">
-          <article className="account-stat-card" data-tone="workout">
-            <span>Lifetime Workouts</span>
-            <strong>{workouts.length}</strong>
-          </article>
-          <article className="account-stat-card" data-tone="workout">
-            <span>Sets This Week</span>
-            <strong>{weeklySummary.strengthSets}</strong>
-          </article>
-          <article className="account-stat-card" data-tone="workout">
-            <span>Workouts This Week</span>
-            <strong>{weeklySummary.workouts.length}</strong>
-          </article>
-          <article className="account-stat-card" data-tone="workout">
-            <span>Cardio Minutes This Week</span>
-            <strong>{weeklySummary.cardioMinutes}</strong>
-          </article>
-        </div>
-      </section>
-
       <div className="account-shell">
         <aside
           aria-label="Account page navigation"
@@ -543,89 +345,71 @@ export default function AccountPage() {
             >
               <ArrowUp aria-hidden="true" size={18} /> Back to top
             </a>
-            <WorkoutButton label="Sign Out" variant="secondary" onClick={() => void signOut()} />
           </div>
         </aside>
 
         <main className="account-content">
-          {blockError && <section className="account-section" role="alert">Training blocks could not be loaded: {blockError}</section>}
-          {userId && blocksLoading && <section className="account-section" role="status">Loading training blocks…</section>}
-          {userId && !blocksLoading && !blockError && <TrainingBlocksFeature userId={userId} weightSystem={settings.weightSystem} blocks={trainingBlocks} onRefresh={refreshBlocks} workouts={workouts} entry />}
-          <section id="recent-workouts" className="account-section">
-            <h2>Recent Workouts</h2>
-            {loading ? (
-              <WorkoutCardSkeletonGrid rows={1} label="Loading recent workouts" />
-            ) : recentWorkouts.length ? (
-              <div className="account-recent-grid">
-                {recentWorkouts.map((workout) => (
-                  <WorkoutCard
-                    key={workout.id}
-                    workout={workout}
-                    tone="workout"
-                    variant="past-workout"
-                    onDelete={deleteRecentWorkout}
-                    onStatusChange={(id, status) =>
-                      setRecentWorkouts(current =>
-                        current.map(item => (item.id === id ? { ...item, status } : item))
-                      )
-                    }
-                    onWorkoutUpdated={updated =>
-                      setRecentWorkouts(current =>
-                        current.map(item => (item.id === updated.id ? updated : item))
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            ) : (
-              <p>No completed workouts yet.</p>
-            )}
-          </section>
-
-          <section id="training-analytics" className="account-section">
-            <h2>Analytics</h2>
-            <div className="account-chart color-context color-context--raised" data-tone="workout" aria-label="Strength sets chart" role="group">
-              <div className="account-analytics-controls">
-                <select aria-label="Muscle group" value={selectedMuscle} onChange={event => setSelectedMuscle(event.target.value)}>
-                  <option value="all">All muscles</option>
-                  {muscleGroups.map(muscle => <option key={muscle} value={muscle}>{muscle}</option>)}
-                </select>
-                <fieldset className="account-chart-period" aria-label="Group by">
-                  <ResponsiveSegmentedControl
-                    options={CHART_GRANULARITY_OPTIONS}
-                    value={chartGranularity}
-                    onChange={setChartGranularity}
-                  />
-                </fieldset>
-              </div>
-              <div className="account-chart__plot">
-                {loading ? (
-                  <ChartSkeleton />
-                ) : workouts.length ? (
-                  <Line plugins={[themeChartPlugin]}
-                    data={chartData}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: true, position: 'bottom' } },
-                      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-                    }}
-                  />
-                ) : (
-                  <p>No completed workout data yet.</p>
-                )}
-              </div>
+          <section id="account-settings" className="account-section account-settings">
+            <h2>Profile & Preferences</h2>
+            <div className="account-name-grid">
+              <label>
+                <span>First Name</span>
+                <input
+                  value={settings.firstName}
+                  onChange={event => setSettings({ ...settings, firstName: event.target.value })}
+                  onBlur={() => saveSettings(settings)}
+                />
+              </label>
+              <label>
+                <span>Last Name</span>
+                <input
+                  value={settings.lastName}
+                  onChange={event => setSettings({ ...settings, lastName: event.target.value })}
+                  onBlur={() => saveSettings(settings)}
+                />
+              </label>
             </div>
-          </section>
 
-          {userId && (
-            <WeightTrackingSection
-              userId={userId}
-              weightSystem={settings.weightSystem}
-              theme={settings.theme}
-              blocks={trainingBlocks}
-            />
-          )}
+            <fieldset data-tone="selection">
+              <legend>Start of Week</legend>
+              <ResponsiveSegmentedControl
+                options={WEEKDAYS}
+                value={settings.startOfWeek}
+                onChange={value => updateSetting('startOfWeek', value)}
+              />
+            </fieldset>
+
+            <fieldset data-tone="selection">
+              <legend>Preferred Distance</legend>
+              <ResponsiveSegmentedControl
+                options={DISTANCE_OPTIONS}
+                value={settings.distanceSystem}
+                onChange={value => updateSetting('distanceSystem', value)}
+              />
+            </fieldset>
+
+            <fieldset data-tone="selection">
+              <legend>Preferred Weights</legend>
+              <ResponsiveSegmentedControl
+                options={WEIGHT_OPTIONS}
+                value={settings.weightSystem}
+                onChange={value => updateSetting('weightSystem', value)}
+              />
+            </fieldset>
+
+
+          </section>
+          <section id="account-appearance" className="account-section account-settings">
+            <h2>Appearance</h2>
+            <fieldset data-tone="selection">
+              <legend>Color Theme</legend>
+              <ResponsiveSegmentedControl
+                options={THEME_OPTIONS}
+                value={settings.theme}
+                onChange={value => updateSetting('theme', value)}
+              />
+            </fieldset>
+          </section>
 
           <section id="custom-exercises" className="account-section">
             <h2>Custom Exercises</h2>
@@ -692,63 +476,6 @@ export default function AccountPage() {
             </div>
           </section>
 
-          <section id="account-settings" className="account-section account-settings">
-            <h2>Account Settings</h2>
-            <div className="account-name-grid">
-              <label>
-                <span>First Name</span>
-                <input
-                  value={settings.firstName}
-                  onChange={event => setSettings({ ...settings, firstName: event.target.value })}
-                  onBlur={() => saveSettings(settings)}
-                />
-              </label>
-              <label>
-                <span>Last Name</span>
-                <input
-                  value={settings.lastName}
-                  onChange={event => setSettings({ ...settings, lastName: event.target.value })}
-                  onBlur={() => saveSettings(settings)}
-                />
-              </label>
-            </div>
-
-            <fieldset data-tone="selection">
-              <legend>Start of Week</legend>
-              <ResponsiveSegmentedControl
-                options={WEEKDAYS}
-                value={settings.startOfWeek}
-                onChange={value => updateSetting('startOfWeek', value)}
-              />
-            </fieldset>
-
-            <fieldset data-tone="selection">
-              <legend>Preferred Distance</legend>
-              <ResponsiveSegmentedControl
-                options={DISTANCE_OPTIONS}
-                value={settings.distanceSystem}
-                onChange={value => updateSetting('distanceSystem', value)}
-              />
-            </fieldset>
-
-            <fieldset data-tone="selection">
-              <legend>Preferred Weights</legend>
-              <ResponsiveSegmentedControl
-                options={WEIGHT_OPTIONS}
-                value={settings.weightSystem}
-                onChange={value => updateSetting('weightSystem', value)}
-              />
-            </fieldset>
-
-            <fieldset data-tone="selection">
-              <legend>Color Theme</legend>
-              <ResponsiveSegmentedControl
-                options={THEME_OPTIONS}
-                value={settings.theme}
-                onChange={value => updateSetting('theme', value)}
-              />
-            </fieldset>
-          </section>
           <div className="account-page__sign-out">
             <WorkoutButton
               label="Sign Out"

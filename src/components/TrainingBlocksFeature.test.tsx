@@ -89,6 +89,8 @@ test('shows an active card and its time progress', async () => {
   expect(screen.getByText('Base Phase')).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: 'Block time elapsed' })).toHaveAttribute('aria-valuenow', '14');
   expect(screen.getByRole('button', { name: 'Plan a New Block' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Edit Block' })).toHaveClass('workout-button--primary');
+  expect(screen.getByText('Block metrics').closest('details')).not.toHaveAttribute('open');
 });
 
 test('previews an upcoming block and keeps history accessible', async () => {

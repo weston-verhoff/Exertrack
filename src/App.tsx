@@ -133,7 +133,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/analytics" element={<Navigate to="/account" replace />} />
+              <Route path="/analytics" element={<Navigate to="/#training-volume" replace />} />
               <Route
                 path="/past/:id"
                 element={
