@@ -19,6 +19,7 @@ import './styles/page-hero.css';
 import './styles/drawer.css';
 import './styles/exercise-chip.css';
 import './styles/segmented-control.css';
+import './styles/metric-fields.css';
 import { bootstrapTheme } from './utils/theme';
 
 // The isolated preview initializes its own root without writing the app preference.

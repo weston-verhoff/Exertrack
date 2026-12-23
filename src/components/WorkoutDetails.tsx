@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom';
-import '../styles/metric-fields.css';
 import { WorkoutButton } from './WorkoutButton';
 import { WorkoutProgressBanner } from './WorkoutProgressBanner';
 import { WorkoutNotesEditor } from './WorkoutNotesEditor';

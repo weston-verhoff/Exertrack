@@ -25,7 +25,6 @@ import { SwitchField } from '../components/SwitchField';
 import { WorkoutVolume } from '../components/WorkoutVolume';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, GripVertical, Plus, Search, X } from 'lucide-react';
 import '../styles/plan.css';
-import '../styles/metric-fields.css';
 import { BuilderExerciseConfig } from '../types/workoutBuilder';
 import { DistanceUnit, ExerciseType, WorkoutExercise } from '../types/workout';
 import { useSystemAlerts } from '../context/SystemAlertContext';
