@@ -165,3 +165,15 @@ it('opens More actions above the button when the drawer has too little space bel
   fireEvent(details, new Event('toggle'));
   expect(details).toHaveAttribute('data-placement', 'above');
 });
+
+it('closes More actions when clicking outside while keeping inside clicks available', () => {
+  const onSave = jest.fn().mockResolvedValue(true);
+  const { container } = render(<WorkoutManagement workoutId="workout-1" date="2026-12-14" status="scheduled" exercises={[]} onDateChange={jest.fn()} onSave={onSave} onStatusChange={jest.fn()} onDelete={jest.fn()} />);
+  const details = container.querySelector('.workout-management__more') as HTMLDetailsElement;
+  details.open = true;
+  fireEvent.click(details.querySelector('.workout-management__more-menu')!);
+  expect(details.open).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  expect(details.open).toBe(false);
+  expect(onSave).toHaveBeenCalledTimes(1);
+});

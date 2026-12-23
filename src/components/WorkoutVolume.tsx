@@ -26,9 +26,10 @@ interface VolumeGroup {
 
 interface Props {
   exercises: WorkoutExercise[];
+  title?: string;
 }
 
-export function WorkoutVolume({ exercises }: Props) {
+export function WorkoutVolume({ exercises, title = 'Workout Volume' }: Props) {
   const titleId = useId();
   const distributionRef = useRef<HTMLDivElement>(null);
   // Keep the details page's non-cardio, one-muscle-per-exercise attribution.
@@ -80,20 +81,28 @@ export function WorkoutVolume({ exercises }: Props) {
     };
   }, [distributionKey]);
 
+  if (sorted.length === 0) return null;
+
   return <section className="workout-details__section workout-volume" aria-labelledby={titleId}>
     <header className="workout-volume__header">
       <div>
-        <h2 id={titleId}>Workout Volume</h2>
+        <h2 id={titleId}>{title}</h2>
         <p className="workout-volume__meta">{exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'} · {sorted.length} muscle {sorted.length === 1 ? 'group' : 'groups'}</p>
       </div>
       <div className="workout-volume__total"><strong>{totalSets}</strong><span>Total Sets</span></div>
     </header>
-    {totalSets > 0 ?
+    {sorted.length === 1 ?
+      <div className="workout-volume__single">
+        <span className="workout-volume__single-indicator" aria-hidden="true" />
+        <span className="workout-volume__single-name">{groups[0].name}</span>
+        <strong className="workout-volume__single-count">{groups[0].sets} {groups[0].sets === 1 ? 'set' : 'sets'}</strong>
+      </div>
+      : totalSets > 0 ?
       <div ref={distributionRef} className="workout-volume__distribution" role="img" aria-label={`Set distribution: ${groups.map(group => `${group.name} ${group.sets}`).join(', ')}`}>
         {groups.filter(group => group.sets > 0).map(group => <div key={group.color} className="workout-volume__segment" data-color={group.color} style={{ width: `${group.sets / totalSets * 100}%` }}><span className="workout-volume__segment-label" data-visible="false">{group.sets}</span></div>)}
       </div>
-      : <p className="workout-volume__empty">No strength sets recorded for this workout.</p>}
-    {groups.length > 0 && <div className="workout-volume__breakdown">
+      : <p className="workout-volume__empty">{title === 'Planned Volume' ? 'Add strength sets to see planned volume.' : 'No strength sets recorded for this workout.'}</p>}
+    {sorted.length > 1 && <div className="workout-volume__breakdown">
         {groups.map(group => <div className="workout-volume__row" key={group.color}>
           <span className="workout-volume__name">{group.name}</span>
           <span className="workout-volume__track"><span className="workout-volume__bar" data-color={group.color} style={{ width: `${maxDisplayedSets ? group.sets / maxDisplayedSets * 100 : 0}%` }} /></span>

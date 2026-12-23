@@ -264,7 +264,7 @@ const buildWorkoutExerciseRows = (exercises: BuilderExerciseConfig[]) =>
     order: ex.order,
     sets: ex.sets.length,
     reps: ex.exercise_type === 'strength' ? ex.sets[0]?.reps ?? 0 : null,
-    weight: ex.exercise_type === 'strength' ? ex.sets[0]?.weight ?? 0 : null,
+    weight: ex.exercise_type === 'strength' ? ex.sets[0]?.weight ?? null : null,
     duration_seconds: ex.exercise_type === 'cardio' ? ex.sets.reduce((sum, set) => sum + Number(set.duration_seconds ?? 0), 0) : null,
     distance_value: ex.exercise_type === 'cardio' && ex.sets.length === 1 ? ex.sets[0]?.distance_value ?? null : null,
     distance_unit: ex.exercise_type === 'cardio' && ex.sets.length === 1 ? ex.sets[0]?.distance_unit ?? null : null,
@@ -315,7 +315,7 @@ const normalizeBuilderExercises = (
           ? ex.sets.map((set, setIdx) => ({
               set_number: setIdx + 1,
               reps: ex.exercise_type === 'strength' ? Number(set.reps ?? 0) : null,
-              weight: ex.exercise_type === 'strength' ? Number(set.weight ?? 0) : null,
+              weight: ex.exercise_type === 'strength' ? (set.weight == null ? null : Number(set.weight)) : null,
               duration_seconds: ex.exercise_type === 'cardio' ? Number(set.duration_seconds ?? 0) : null,
               distance_value: ex.exercise_type === 'cardio' && set.distance_value != null ? Number(set.distance_value) : null,
               distance_unit: ex.exercise_type === 'cardio' ? set.distance_unit ?? null : null,
@@ -1109,7 +1109,7 @@ export async function fetchTemplateBuilderExercises(
     sets: Array.from({ length: item.sets ?? 3 }, (_, idx) => ({
       set_number: idx + 1,
       reps: item.exercise?.exercise_type === 'cardio' ? null : item.reps ?? 8,
-      weight: item.exercise?.exercise_type === 'cardio' ? null : item.weight ?? 0,
+      weight: item.exercise?.exercise_type === 'cardio' ? null : item.weight ?? null,
       duration_seconds: item.exercise?.exercise_type === 'cardio' ? item.duration_seconds ?? 1800 : null,
       distance_value: item.distance_value ?? null,
       distance_unit: item.distance_unit ?? (item.exercise?.exercise_type === 'cardio' ? 'mi' : null),
@@ -1186,7 +1186,7 @@ export async function fetchWorkoutBuilderExercises(
           .map((set: any) => ({
             set_number: set.set_number,
             reps: set.target_reps ?? set.reps ?? 0,
-            weight: set.target_weight ?? set.weight ?? 0,
+            weight: set.target_weight ?? set.weight ?? null,
             intensity_type: set.intensity_type ?? 'normal',
             notes: set.notes ?? undefined,
             duration_seconds: set.target_duration_seconds ?? set.duration_seconds ?? null,

@@ -56,6 +56,15 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
   const [history, setHistory] = useState<Record<string, PreviousExercisePerformance>>({});
   const [historyError, setHistoryError] = useState(false);
   const autoStartRequested = useRef(false);
+  const moreActionsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      const menu = moreActionsRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener('click', closeOnOutsideClick);
+    return () => document.removeEventListener('click', closeOnOutsideClick);
+  }, []);
   const lifecycleStatus = (status ?? 'scheduled').trim().toLowerCase();
   const isCompleted = lifecycleStatus === 'completed';
   const exerciseKey = Array.from(new Set(exercises.map(ex => ex.exercise_id))).join('|');
@@ -219,7 +228,7 @@ export function WorkoutManagement({ workoutId, date, status = 'scheduled', notes
     </section>
     <section className="workout-details__section workout-details__section--notes"><header className="workout-details__section-header"><h2 className="workout-details__section-title">Workout Notes</h2></header><WorkoutNotesEditor value={notes} onChange={onNotesChange} disabled={isSaving} /></section>
     <div className="workout-management__summary"><WorkoutVolume exercises={exercises} />{exercises.some(ex => ex.exercise?.exercise_type === 'cardio') && <section className="workout-details__section"><h2>Cardio Summary</h2><ul>{exercises.filter(ex => ex.exercise?.exercise_type === 'cardio').map(ex => <li key={ex.id}>{ex.exercise?.name}: {ex.workout_sets.length} {ex.exercise?.track_laps ? 'segments' : 'session'} · {Math.round(ex.workout_sets.reduce((sum, set) => sum + Number(set.duration_seconds ?? 0), 0) / 60)} min</li>)}</ul></section>}</div>
-    <div className="workout-management__footer"><WorkoutButton label={isSaving ? 'Saving...' : 'Save Changes'} variant="secondary" onClick={() => { void onSave(); }} disabled={isSaving || busy} /><details className="workout-management__more" data-placement={moreActionsAbove ? 'above' : 'below'} onToggle={event => positionMoreActions(event.currentTarget)}><summary><MoreHorizontal size={18} aria-hidden="true" /> More actions</summary><div className="workout-management__more-menu"><button type="button" onClick={() => { void duplicate(); }} disabled={busy}>Duplicate Workout</button><button type="button" onClick={() => { void createTemplate(); }} disabled={busy}>Create Template</button><button type="button" onClick={onDelete}>Delete Workout</button></div></details></div>
+    <div className="workout-management__footer"><WorkoutButton label={isSaving ? 'Saving...' : 'Save Changes'} variant="secondary" onClick={() => { void onSave(); }} disabled={isSaving || busy} /><details ref={moreActionsRef} className="workout-management__more" data-placement={moreActionsAbove ? 'above' : 'below'} onToggle={event => positionMoreActions(event.currentTarget)}><summary><MoreHorizontal size={18} aria-hidden="true" /> More actions</summary><div className="workout-management__more-menu"><button type="button" onClick={() => { void duplicate(); }} disabled={busy}>Duplicate Workout</button><button type="button" onClick={() => { void createTemplate(); }} disabled={busy}>Create Template</button><button type="button" onClick={onDelete}>Delete Workout</button></div></details></div>
     {conflict && <div className="workout-management__dialog-backdrop"><div className="workout-management__dialog" role="dialog" aria-modal="true" aria-labelledby="active-workout-conflict-title" aria-describedby="active-workout-conflict-description"><h2 id="active-workout-conflict-title">Close active Workout?</h2><p id="active-workout-conflict-description">You have a workout from {formatWorkoutDate(conflict.date)} that's in progress, what would you like to do?</p><div className="workout-management__dialog-actions"><button type="button" onClick={() => { void resolveConflict('completed'); }} disabled={busy}>Mark Completed</button><button type="button" onClick={() => { void resolveConflict('scheduled'); }} disabled={busy}>Mark Scheduled</button><button type="button" onClick={() => { setConflict(null); setPendingAction(null); }} disabled={busy} autoFocus>Cancel</button></div></div></div>}
   </div>;
 }

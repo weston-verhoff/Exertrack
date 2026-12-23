@@ -22,13 +22,14 @@ import { getAccountSettings } from '../services/accountService';
 import { Drawer } from '../components/Drawer';
 import { WorkoutButton } from '../components/WorkoutButton';
 import { SwitchField } from '../components/SwitchField';
-import { ExerciseChip } from '../components/ExerciseChip';
-import { ChevronLeft, ChevronRight, Download, GripVertical, Plus, Search, X } from 'lucide-react';
+import { WorkoutVolume } from '../components/WorkoutVolume';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, GripVertical, Plus, Search, X } from 'lucide-react';
 import '../styles/plan.css';
 import '../styles/metric-fields.css';
 import { BuilderExerciseConfig } from '../types/workoutBuilder';
-import { DistanceUnit, ExerciseType } from '../types/workout';
+import { DistanceUnit, ExerciseType, WorkoutExercise } from '../types/workout';
 import { useSystemAlerts } from '../context/SystemAlertContext';
+import { normalizeMuscleGroup } from '../utils/normalizeMuscleGroup';
 import {
   createWorkoutFromBuilder,
   fetchTemplateBuilderExercises,
@@ -49,28 +50,38 @@ const exercisePreview = (templates: ImportTemplate[]) => {
   return Array.from(new Set(names)).join(', ') || 'No exercises yet';
 };
 
+const formatPlannerDate = (value: string) => {
+  const date = new Date(`${value}T12:00:00`);
+  if (!value || Number.isNaN(date.getTime())) return 'Select date';
+  const includeYear = date.getFullYear() !== new Date().getFullYear();
+  return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(includeYear ? { year: 'numeric' } : {}) });
+};
+
 type BuilderRowProps = {
   exercise: BuilderExerciseConfig;
   weightUnitLabel: string;
   onChange: (
     id: string,
     field: BuilderField,
-    value: number
+    value: number | null
   ) => void;
   onRemove: (exerciseId: string, configId: string) => void;
 };
 
 type BuilderNumberInputProps = {
-  value: number;
-  onChange: (value: number) => void;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  ariaLabel: string;
+  placeholder?: string;
+  allowEmpty?: boolean;
 };
 
-function BuilderNumberInput({ value, onChange }: BuilderNumberInputProps) {
-  const [displayValue, setDisplayValue] = useState<string>(String(value));
+function BuilderNumberInput({ value, onChange, ariaLabel, placeholder, allowEmpty = false }: BuilderNumberInputProps) {
+  const [displayValue, setDisplayValue] = useState<string>(value == null ? '' : String(value));
 
   useEffect(() => {
     if (displayValue === '' && value === 0) return;
-    const next = String(value);
+    const next = value == null ? '' : String(value);
     if (displayValue !== next) {
       setDisplayValue(next);
     }
@@ -79,14 +90,16 @@ function BuilderNumberInput({ value, onChange }: BuilderNumberInputProps) {
   return (
     <input
       className="metric-field__control"
+      aria-label={ariaLabel}
+      placeholder={placeholder}
       type="text"
       inputMode="decimal"
       value={displayValue}
       onChange={e => {
         const rawValue = e.target.value;
         setDisplayValue(rawValue);
-        const numeric = rawValue === '' ? 0 : Number(rawValue);
-        onChange(Number.isNaN(numeric) ? 0 : numeric);
+        const numeric = rawValue === '' ? (allowEmpty ? null : 0) : Number(rawValue);
+        onChange(numeric === null || Number.isFinite(numeric) ? numeric : 0);
       }}
     />
   );
@@ -110,9 +123,9 @@ export function BuilderRow({
 
   return (
       <div ref={setNodeRef} style={style} className="builder-row">
-      <span className="drag-handle" {...attributes} {...listeners}>
+      <button type="button" className="drag-handle" aria-label={`Reorder ${exercise.name}`} {...attributes} {...listeners}>
         <GripVertical aria-hidden="true" size={22} />
-      </span>
+      </button>
       
 
       <div className="builder-row__info">
@@ -127,6 +140,7 @@ export function BuilderRow({
           <label className="stat-field metric-field">
             <BuilderNumberInput
               value={exercise.sets.length}
+              ariaLabel={`${exercise.name} ${exercise.exercise_type === 'cardio' ? 'laps' : 'sets'}`}
               onChange={value => onChange(exercise.id, 'sets', value)}
             />
             <span className="stat-label metric-field__label">{exercise.exercise_type === 'cardio' ? 'LAPS' : 'SETS'}</span>
@@ -134,11 +148,11 @@ export function BuilderRow({
         )}
         {exercise.exercise_type === 'cardio' ? <>
         <label className="stat-field metric-field">
-          <BuilderNumberInput value={Math.round((exercise.sets[0]?.duration_seconds ?? 0) / 60)} onChange={value => onChange(exercise.id, 'duration_seconds', value * 60)} />
+          <BuilderNumberInput ariaLabel={`${exercise.name} minutes`} value={Math.round((exercise.sets[0]?.duration_seconds ?? 0) / 60)} onChange={value => onChange(exercise.id, 'duration_seconds', (value ?? 0) * 60)} />
           <span className="stat-label metric-field__label">MIN</span>
         </label>
         <label className="stat-field metric-field">
-          <BuilderNumberInput value={exercise.sets[0]?.distance_value ?? 0} onChange={value => onChange(exercise.id, 'distance_value', value)} />
+          <BuilderNumberInput ariaLabel={`${exercise.name} distance`} value={exercise.sets[0]?.distance_value ?? 0} onChange={value => onChange(exercise.id, 'distance_value', value)} />
           <span className="stat-label metric-field__label">
             DIST ({(exercise.sets[0]?.distance_unit ?? 'mi').toUpperCase()})
           </span>
@@ -147,13 +161,17 @@ export function BuilderRow({
         <label className="stat-field metric-field">
           <BuilderNumberInput
             value={exercise.sets[0]?.reps ?? 0}
+            ariaLabel={`${exercise.name} repetitions`}
             onChange={value => onChange(exercise.id, 'reps', value)}
           />
           <span className="stat-label metric-field__label">REPS</span>
         </label>
         <label className="stat-field metric-field">
           <BuilderNumberInput
-            value={exercise.sets[0]?.weight ?? 0}
+            value={exercise.sets[0]?.weight ?? null}
+            ariaLabel={`${exercise.name} weight in ${weightUnitLabel}`}
+            placeholder={exercise.sets[0]?.weight == null ? '—' : undefined}
+            allowEmpty
             onChange={value => onChange(exercise.id, 'weight', value)}
           />
           <span className="stat-label metric-field__label">{weightUnitLabel}</span>
@@ -161,6 +179,7 @@ export function BuilderRow({
         </>}
       </div>
       <button
+        type="button"
         className="remove-chip"
         onClick={() => onRemove(exercise.exercise_id, exercise.id)}
         aria-label={`Remove ${exercise.name}`}
@@ -196,10 +215,12 @@ export default function PlanSession() {
   const isEditingWorkout = Boolean(editingWorkoutId);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [muscleFilter, setMuscleFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [recentExerciseIds, setRecentExerciseIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(
     () => new Date().toISOString().split('T')[0]
   );
-  const [selectedExerciseIds, setSelectedExerciseIds] = useState<string[]>([]);
   const [selectedExercisesData, setSelectedExercisesData] = useState<
     BuilderExerciseConfig[]
   >([]);
@@ -247,23 +268,43 @@ export default function PlanSession() {
     return null;
   }, [queryTemplateId, queryWorkoutId, editTemplateId]);
 
-  const filteredExercises = useMemo(
-    () =>
-      exercises.filter(
-        e =>
-          e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          e.target_muscle.toLowerCase().includes(searchQuery.toLowerCase())
-      ),
-    [exercises, searchQuery]
-  );
+  useEffect(() => {
+    if (!userId) { setRecentExerciseIds([]); return; }
+    setRecentExerciseIds([]);
+    let active = true;
+    async function loadRecent() {
+      const today = new Date().toISOString().split('T')[0];
+      const { data, error } = await supabase.from('workout_exercises')
+        .select('exercise_id, workout:workout_id!inner(date,status,user_id), workout_sets(completed)')
+        .eq('workout.user_id', userId)
+        .eq('workout.status', 'completed')
+        .lte('workout.date', today);
+      if (error) { console.error('Failed to load recently used exercises:', error); return; }
+      const ids = new Set<string>();
+      const sortedHistory = [...(data ?? [])].sort((a, b) => {
+        const aWorkout = Array.isArray(a.workout) ? a.workout[0] : a.workout;
+        const bWorkout = Array.isArray(b.workout) ? b.workout[0] : b.workout;
+        return (bWorkout?.date ?? '').localeCompare(aWorkout?.date ?? '');
+      });
+      for (const row of sortedHistory) {
+        if ((row.workout_sets ?? []).some((set: { completed: boolean }) => set.completed)) ids.add(row.exercise_id);
+        if (ids.size >= 4) break;
+      }
+      if (active && ids.size > 0) setRecentExerciseIds(Array.from(ids));
+    }
+    void loadRecent();
+    return () => { active = false; };
+  }, [userId]);
 
-  const availableExercises = useMemo(
-    () =>
-      filteredExercises.filter(
-        exercise => !selectedExerciseIds.includes(exercise.id)
-      ),
-    [filteredExercises, selectedExerciseIds]
-  );
+  const muscleOptions = useMemo(() => Array.from(new Set<string>(exercises.map(e => e.target_muscle).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [exercises]);
+  const typeOptions = useMemo(() => Array.from(new Set<string>(exercises.map(e => e.exercise_type ?? 'strength'))).sort(), [exercises]);
+  const filteredExercises = useMemo(() => exercises.filter(e => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    return (!query || e.name.toLocaleLowerCase().includes(query) || (e.target_muscle ?? '').toLocaleLowerCase().includes(query))
+      && (!muscleFilter || e.target_muscle === muscleFilter)
+      && (!typeFilter || (e.exercise_type ?? 'strength') === typeFilter);
+  }).sort((a, b) => a.name.localeCompare(b.name)), [exercises, searchQuery, muscleFilter, typeFilter]);
+  const recentExercises = useMemo(() => recentExerciseIds.map(id => filteredExercises.find(e => e.id === id)).filter((e): e is typeof exercises[number] => Boolean(e)), [recentExerciseIds, filteredExercises]);
 
   useEffect(() => {
     if (authLoading || !importKey || !userId) return;
@@ -308,7 +349,6 @@ export default function PlanSession() {
                   }
                 : exercise
             );
-          setSelectedExerciseIds(sorted.map(e => e.exercise_id));
           setSelectedExercisesData(sorted);
           if (importedDate) setSelectedDate(importedDate);
           setLastImportedKey(importKey);
@@ -332,26 +372,12 @@ export default function PlanSession() {
   ]);
 
   const toggleExercise = (exerciseId: string) => {
-    const alreadySelected = selectedExerciseIds.includes(exerciseId);
-
-    setSelectedExerciseIds(prev =>
-      alreadySelected
-        ? prev.filter(id => id !== exerciseId)
-        : [...prev, exerciseId]
-    );
-
     setSelectedExercisesData(prev => {
-      if (alreadySelected) {
-        return prev
-          .filter(ex => ex.exercise_id !== exerciseId)
-          .map((ex, idx) => ({ ...ex, order: idx }));
-      }
-
       const exercise = exercises.find(e => e.id === exerciseId);
       if (!exercise) return prev;
 
       const newExercise: BuilderExerciseConfig = {
-        id: `manual-${exercise.id}-${Date.now()}`,
+        id: `manual-${exercise.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         exercise_id: exercise.id,
         name: exercise.name,
         target_muscle: exercise.target_muscle,
@@ -381,7 +407,7 @@ export default function PlanSession() {
   const handleChangeExercise = (
     id: string,
     field: BuilderField,
-    value: number
+    value: number | null
   ) => {
     setSelectedExercisesData(prev =>
       prev.map(ex => {
@@ -426,7 +452,7 @@ export default function PlanSession() {
         }
 
         if (field === 'weight') {
-          const weight = Math.max(0, Number(value));
+          const weight = value === null ? null : Math.max(0, Number(value));
           nextSets.forEach(set => {
             set.weight = weight;
           });
@@ -441,7 +467,6 @@ export default function PlanSession() {
   };
 
   const handleRemoveExercise = (exerciseId: string, configId: string) => {
-    setSelectedExerciseIds(prev => prev.filter(id => id !== exerciseId));
     setSelectedExercisesData(prev =>
       prev
         .filter(ex => ex.id !== configId)
@@ -473,7 +498,7 @@ export default function PlanSession() {
       .insert([
         {
           name: customName,
-          target_muscle: customMuscle,
+          target_muscle: normalizeMuscleGroup(customMuscle),
           is_custom: true,
           user_id: userId,
           exercise_type: customExerciseType,
@@ -566,6 +591,19 @@ export default function PlanSession() {
       setErrorMessage('Add at least one exercise to your workout.');
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) || Number.isNaN(Date.parse(`${selectedDate}T12:00:00`))) {
+      setErrorMessage('Select a valid workout date.');
+      return;
+    }
+    const invalid = validExercises.find(ex => ex.sets.length < 1 || ex.sets.some(set =>
+      ex.exercise_type === 'strength'
+        ? !Number.isFinite(set.reps) || Number(set.reps) < 1 || (set.weight != null && (!Number.isFinite(set.weight) || set.weight < 0))
+        : (!Number.isFinite(set.duration_seconds) || Number(set.duration_seconds) < 0 || !Number.isFinite(set.distance_value ?? 0) || Number(set.distance_value ?? 0) < 0 || (Number(set.duration_seconds) === 0 && Number(set.distance_value ?? 0) === 0))
+    ));
+    if (invalid) {
+      setErrorMessage(`Check the sets and measurements for ${invalid.name}.`);
+      return;
+    }
 
     const normalizedExercises = validExercises.map((ex, idx) => ({
       ...ex,
@@ -622,6 +660,7 @@ export default function PlanSession() {
 
   const handlePrimarySave = async () => {
     if (isEditingTemplate) {
+      if (selectedExercisesData.some(ex => ex.sets.length < 1)) { setErrorMessage('Each exercise needs at least one set.'); return; }
       setSaving(true);
       setStatusMessage('Saving template...');
       setErrorMessage(null);
@@ -645,12 +684,21 @@ export default function PlanSession() {
     () => [...selectedExercisesData].sort((a, b) => a.order - b.order),
     [selectedExercisesData]
   );
+  const plannedVolumeExercises = useMemo<WorkoutExercise[]>(() => sortedBuilderExercises.map(ex => ({
+    id: ex.id,
+    exercise_id: ex.exercise_id,
+    order: ex.order,
+    exercise: { id: ex.exercise_id, name: ex.name, target_muscle: ex.target_muscle ?? '', exercise_type: ex.exercise_type },
+    workout_sets: ex.sets,
+  })), [sortedBuilderExercises]);
+  const totalPlannedSets = sortedBuilderExercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  const hasPlannedVolume = sortedBuilderExercises.some(ex => ex.exercise_type !== 'cardio' && ex.sets.length > 0);
 
   const primaryButtonLabel = isEditingTemplate
     ? 'Save Template'
     : isEditingWorkout
     ? 'Update Workout'
-    : 'Save';
+    : 'Create Workout';
 
   const activeGroup = groups?.find(group => group.id === selectedTemplateGroupId);
   const ungroupedTemplates = (templates ?? []).filter(template => !template.group_id);
@@ -671,8 +719,16 @@ export default function PlanSession() {
     setSelectedTemplateGroupId(null);
   };
   const importTemplate = (templateId: string) => {
+    if (selectedExercisesData.length && !window.confirm('Importing this template will replace the exercises currently in your workout. Continue?')) return;
     closeImportDrawer();
     navigate(`/plan?importTemplate=${templateId}`);
+  };
+  const renderLibraryItem = (exercise: typeof exercises[number]) => {
+    const present = selectedExercisesData.some(item => item.exercise_id === exercise.id);
+    return <button key={exercise.id} type="button" className="exercise-library-item" onClick={() => toggleExercise(exercise.id)} aria-label={`Add ${exercise.name}${present ? ' again' : ''}`}>
+      <span className="exercise-library-item__copy"><strong>{exercise.name}</strong><small>{exercise.target_muscle} · {exercise.exercise_type === 'cardio' ? 'Cardio' : 'Strength'}{present ? ' · In workout' : ''}</small></span>
+      <Plus aria-hidden="true" size={18} />
+    </button>;
   };
   const renderImportTemplate = (template: ImportTemplate) => (
     <button key={template.id} type="button" className="template-import-drawer__template" onClick={() => importTemplate(template.id)} aria-label={`Import ${template.name}`}>
@@ -688,26 +744,34 @@ export default function PlanSession() {
     <div className="plan-page">
         <div className="plan-hero color-context color-context--raised color-context--no-surface">
           <div className="plan-title">
-            <h1>Plan your lift</h1>
-            <p><em>Better planning. Better workouts. Better results.</em></p>
+            <h1>Plan a Workout</h1>
           </div>
 
           <div className="plan-grid">
             <div className="plan-workout-column">
             <div className="plan-workout-card sticky-card" data-tone="workout">
               <div className="plan-workout-card__header">
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={e => setSelectedDate(e.target.value)}
-                  className="card-date"
-                />
+                <div className="plan-date-control">
+                  <CalendarDays aria-hidden="true" size={18} />
+                  <span aria-hidden="true">{formatPlannerDate(selectedDate)}</span>
+                  <ChevronDown aria-hidden="true" size={16} />
+                  <input
+                    id="plan-date"
+                    type="date"
+                    aria-label="Workout date"
+                    value={selectedDate}
+                    onChange={e => setSelectedDate(e.target.value)}
+                    onClick={e => e.currentTarget.showPicker?.()}
+                    className="card-date"
+                  />
+                </div>
+                <button type="button" className="plan-import-action" onClick={() => setImportDrawerOpen(true)}><Download aria-hidden="true" size={18} /> Import Template</button>
               </div>
 
               <div className="plan-workout-card__list">
                 {sortedBuilderExercises.length === 0 && (
                   <div className="empty-card">
-                    Select lifts on the right to add them to your workout.
+                    Select exercises from the library or import a template.
                   </div>
                 )}
 
@@ -734,6 +798,7 @@ export default function PlanSession() {
               </div>
 
               <div className="plan-primary-action">
+                {sortedBuilderExercises.length > 0 && <p className="plan-workout-card__summary">{sortedBuilderExercises.length} {sortedBuilderExercises.length === 1 ? 'exercise' : 'exercises'} · {totalPlannedSets} {totalPlannedSets === 1 ? 'set' : 'sets'}</p>}
                 <WorkoutButton
                   label={primaryButtonLabel}
                   size="lg"
@@ -745,14 +810,7 @@ export default function PlanSession() {
 
             </div>
 
-            <WorkoutButton
-              label="Import a Template"
-              icon={<Download size={20} />}
-              variant="secondary"
-              tone="library"
-              size="lg"
-              onClick={() => setImportDrawerOpen(true)}
-            />
+            {hasPlannedVolume && <div className="plan-volume-card" data-tone="workout"><WorkoutVolume title="Planned Volume" exercises={plannedVolumeExercises} /></div>}
             </div>
 
             <div className="exercise-panel" data-tone="library">
@@ -761,43 +819,21 @@ export default function PlanSession() {
                 <input
                   type="text"
                   className="exercise-search"
+                  aria-label="Search exercises"
                   placeholder="Search exercises..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                 />
+                {searchQuery && <button type="button" className="search-clear" aria-label="Clear exercise search" onClick={() => setSearchQuery('')}><X size={18} aria-hidden="true" /></button>}
               </div>
-              <div className="exercise-list">
-                {loadingExercises ? (
-                  <p>Loading exercises...</p>
-                ) : availableExercises.length === 0 ? (
-                  <p className="muted">
-                    All matching lifts are already in your workout.
-                  </p>
-                ) : (
-					availableExercises.map((exercise) => (
-										<ExerciseChip
-                      key={exercise.id}
-                      tone="library"
-                      name={exercise.name}
-                      meta={
-                        <>{exercise.target_muscle}{' · '}{exercise.exercise_type === 'cardio' ? 'Cardio' : 'Strength'}</>
-                      }
-                      icon={<Plus aria-hidden="true" size={18} />}
-                      ariaLabel={`Add ${exercise.name}`}
-                      onClick={() => toggleExercise(exercise.id)}
-                    />
-                  ))
-                )}
-								<WorkoutButton
-									label='Add a Custom Exercise'
-									icon={<Plus size={20} />}
-									variant="primary"
-									tone="library"
-									size="lg"
-									onClick={() => setAddingCustom(true)}
-									rounded="default"
-								/>
+              <div className="exercise-filters">
+                <select aria-label="Filter by muscle group" value={muscleFilter} onChange={e => setMuscleFilter(e.target.value)}><option value="">All muscle groups</option>{muscleOptions.map(muscle => <option key={muscle} value={muscle}>{muscle}</option>)}</select>
+                <select aria-label="Filter by exercise type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="">All types</option>{typeOptions.map(type => <option key={type} value={type}>{type === 'cardio' ? 'Cardio' : 'Strength'}</option>)}</select>
+                <WorkoutButton label="Clear" variant="secondary" tone="library" size="sm" disabled={!muscleFilter && !typeFilter} onClick={() => { setMuscleFilter(''); setTypeFilter(''); }} />
               </div>
+              {recentExercises.length > 0 && <section className="library-section"><h3>Recently Used</h3><div className="exercise-list">{recentExercises.map(renderLibraryItem)}</div></section>}
+              <section className="library-section"><h3>All Exercises</h3>{loadingExercises ? <p>Loading exercises...</p> : filteredExercises.length === 0 ? <p className="muted">No exercises match your search or filters.</p> : <div className="exercise-list">{filteredExercises.map(renderLibraryItem)}</div>}</section>
+              <button type="button" className="custom-lift__trigger" onClick={() => setAddingCustom(true)}><Plus aria-hidden="true" size={18} /> Add a Custom Exercise</button>
             </div>
           </div>
 

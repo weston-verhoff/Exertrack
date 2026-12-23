@@ -57,22 +57,32 @@ it('updates group membership from changed exercises without changing source data
   expect(original).toHaveLength(7);
 });
 
-it('handles an empty workout and excludes cardio from set totals', () => {
+it('hides empty and cardio-only volume and shows one group without charts', () => {
   const cardio = exercise('Legs', 3, 0);
   cardio.exercise!.exercise_type = 'cardio';
-  const { rerender } = render(<WorkoutVolume exercises={[]} />);
-  expect(screen.getByText('No strength sets recorded for this workout.')).toBeInTheDocument();
+  const { container, rerender } = render(<WorkoutVolume exercises={[]} />);
+  expect(container.querySelector('.workout-volume')).not.toBeInTheDocument();
+  rerender(<WorkoutVolume exercises={[cardio]} />);
+  expect(container.querySelector('.workout-volume')).not.toBeInTheDocument();
   rerender(<WorkoutVolume exercises={[cardio, exercise('Chest', 2, 1)]} />);
   expect(screen.getByText('2 exercises · 1 muscle group')).toBeInTheDocument();
   expect(screen.getByText('Total Sets').previousSibling).toHaveTextContent('2');
+  expect(container.querySelector('.workout-volume__single')).toHaveTextContent('Chest');
+  expect(container.querySelector('.workout-volume__single')).toHaveTextContent('2 sets');
+  expect(container.querySelector('.workout-volume__single-indicator')).toBeInTheDocument();
+  expect(container.querySelector('.workout-volume__distribution')).not.toBeInTheDocument();
+  expect(container.querySelector('.workout-volume__breakdown')).not.toBeInTheDocument();
+  rerender(<WorkoutVolume exercises={[cardio, exercise('Chest', 2, 1), exercise('Back', 3, 2)]} />);
+  expect(container.querySelector('.workout-volume__single')).not.toBeInTheDocument();
+  expect(container.querySelector('.workout-volume__distribution')).toBeInTheDocument();
+  expect(container.querySelectorAll('.workout-volume__row')).toHaveLength(2);
 });
 
-it('shows unassigned groups and zero-set rows without invalid dimensions', () => {
+it('shows an unassigned single group with zero sets and no invalid dimensions', () => {
   const unassigned = exercise('', 0, 0);
   const { container } = render(<WorkoutVolume exercises={[unassigned]} />);
   expect(screen.getByText('1 exercise · 1 muscle group')).toBeInTheDocument();
   expect(screen.getByText('Unassigned')).toBeInTheDocument();
-  expect(container.querySelector('.workout-volume__percent')).toHaveTextContent('0%');
-  expect((container.querySelector('.workout-volume__bar') as HTMLElement).style.width).toBe('0%');
+  expect(container.querySelector('.workout-volume__single-count')).toHaveTextContent('0 sets');
   expect(container.querySelector('.workout-volume__distribution')).not.toBeInTheDocument();
 });

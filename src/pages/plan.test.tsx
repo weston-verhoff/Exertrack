@@ -9,6 +9,7 @@ import { useTemplates } from '../hooks/useTemplates';
 import { useAuth } from '../context/AuthContext';
 import { useSystemAlerts } from '../context/SystemAlertContext';
 import { fetchTemplateBuilderExercises } from '../services/workoutService';
+import { supabase } from '../supabase/client';
 
 jest.mock(
   'react-router-dom',
@@ -19,6 +20,10 @@ jest.mock('../hooks/useExercises', () => ({ useExercises: jest.fn() }));
 jest.mock('../hooks/useTemplates', () => ({ useTemplates: jest.fn() }));
 jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../context/SystemAlertContext', () => ({ useSystemAlerts: jest.fn() }));
+jest.mock('../supabase/client', () => ({ supabase: { from: jest.fn() } }));
+beforeEach(() => {
+  (supabase.from as jest.Mock).mockImplementation(() => ({ select: () => ({ eq: () => ({ eq: () => ({ lte: async () => ({ data: [], error: null }) }) }) }) }));
+});
 jest.mock('../services/workoutService', () => ({
   createWorkoutFromBuilder: jest.fn(),
   fetchTemplateBuilderExercises: jest.fn(),
@@ -123,8 +128,8 @@ describe('planner imports', () => {
     (useSystemAlerts as jest.Mock).mockReturnValue({ dismissAlertGroup: jest.fn(), showAlert: jest.fn() });
 
     const { container } = render(<PlanSession />);
-    const trigger = screen.getByRole('button', { name: 'Import a Template' });
-    expect(container.querySelector('.plan-workout-column')).toContainElement(trigger);
+    const trigger = screen.getByRole('button', { name: 'Import Template' });
+    expect(container.querySelector('.plan-workout-card')).toContainElement(trigger);
     fireEvent.click(trigger);
 
     expect(screen.getByRole('button', { name: /Strength/ })).toBeInTheDocument();
@@ -184,5 +189,73 @@ describe('planner imports', () => {
 
     await waitFor(() => expect(fetchTemplateBuilderExercises).toHaveBeenCalledWith('template-1'));
     expect(dateInput).toHaveValue('2026-11-18');
+  });
+});
+
+describe('compact workout builder', () => {
+  beforeEach(() => {
+    (useSearchParams as jest.Mock).mockReturnValue([new URLSearchParams()]);
+    (useNavigate as jest.Mock).mockReturnValue(jest.fn());
+    (useExercises as jest.Mock).mockReturnValue({
+      exercises: [{ id: 'bench', name: 'Bench Press', target_muscle: 'Chest', exercise_type: 'strength' }],
+      loading: false, refetch: jest.fn(), addExercise: jest.fn(),
+    });
+    (useTemplates as jest.Mock).mockReturnValue({ templates: [], groups: [], loading: false, error: null });
+    (useAuth as jest.Mock).mockReturnValue({ user: null, userId: null, loading: false });
+    (useSystemAlerts as jest.Mock).mockReturnValue({ dismissAlertGroup: jest.fn(), showAlert: jest.fn() });
+  });
+
+  it('keeps the empty toolbar and save action without counts or volume', () => {
+    const { container } = render(<PlanSession />);
+    const toolbar = container.querySelector('.plan-workout-card__header');
+    expect(toolbar).toContainElement(screen.getByLabelText('Workout date'));
+    expect(toolbar).toContainElement(screen.getByRole('button', { name: 'Import Template' }));
+    expect(screen.queryByRole('heading', { name: 'Workout' })).not.toBeInTheDocument();
+    expect(screen.getByText('Select exercises from the library or import a template.')).toBeInTheDocument();
+    expect(container.querySelector('.builder-column-headings')).not.toBeInTheDocument();
+    expect(container.querySelector('.plan-workout-card__summary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Planned Volume' })).not.toBeInTheDocument();
+    expect(container.querySelector('.plan-primary-action')).toContainElement(screen.getByRole('button', { name: 'Create Workout' }));
+  });
+
+  it('moves reactive counts into the footer and shows volume when strength sets are added', () => {
+    const { container } = render(<PlanSession />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Bench Press' }));
+    expect(container.querySelector('.plan-primary-action')).toHaveTextContent('1 exercise · 3 sets');
+    expect(screen.getByRole('heading', { name: 'Planned Volume' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Bench Press sets' }), { target: { value: '4' } });
+    expect(container.querySelector('.plan-primary-action')).toHaveTextContent('1 exercise · 4 sets');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bench Press' }));
+    expect(screen.queryByRole('heading', { name: 'Planned Volume' })).not.toBeInTheDocument();
+  });
+
+  it('clears both library filters without changing search', () => {
+    render(<PlanSession />);
+    const muscle = screen.getByRole('combobox', { name: 'Filter by muscle group' });
+    const type = screen.getByRole('combobox', { name: 'Filter by exercise type' });
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    expect(clear).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search exercises' }), { target: { value: 'Bench' } });
+    fireEvent.change(muscle, { target: { value: 'Chest' } });
+    fireEvent.change(type, { target: { value: 'strength' } });
+    expect(clear).toBeEnabled();
+    fireEvent.click(clear);
+    expect(muscle).toHaveValue('');
+    expect(type).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Search exercises' })).toHaveValue('Bench');
+  });
+
+  it('normalizes a new custom exercise muscle group before saving', async () => {
+    (useAuth as jest.Mock).mockReturnValue({ user: null, userId: 'user-1', loading: false });
+    const insert = jest.fn().mockReturnValue({ select: async () => ({ data: [{ id: 'custom-1', name: 'DB Curl', target_muscle: 'Biceps' }], error: null }) });
+    (supabase.from as jest.Mock).mockImplementation((table: string) => table === 'exercises'
+      ? { insert }
+      : { select: () => ({ eq: () => ({ eq: () => ({ lte: async () => ({ data: [], error: null }) }) }) }) });
+    render(<PlanSession />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a Custom Exercise' }));
+    fireEvent.change(screen.getByPlaceholderText('Exercise name'), { target: { value: 'DB Curl' } });
+    fireEvent.change(screen.getByPlaceholderText('Target muscle'), { target: { value: '  BICEPS  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(insert).toHaveBeenCalledWith([expect.objectContaining({ name: 'DB Curl', target_muscle: 'Biceps' })]));
   });
 });

@@ -68,7 +68,7 @@ it.each(THEME_DEFINITIONS)('chooses the higher-contrast label color for all seve
 
 it('recalculates label colors when the theme changes', async () => {
   document.documentElement.dataset.theme = 'default';
-  const { container } = render(<WorkoutVolume exercises={[exercise('Chest', 8, 0)]} />);
+  const { container } = render(<WorkoutVolume exercises={[exercise('Chest', 8, 0), exercise('Back', 2, 1)]} />);
   const label = container.querySelector<HTMLElement>('.workout-volume__segment-label')!;
   const first = label.style.color;
   document.documentElement.dataset.theme = 'dark';
@@ -79,7 +79,7 @@ it('recalculates label colors when the theme changes', async () => {
 
 it('recalculates when a segment background changes', async () => {
   document.documentElement.dataset.theme = 'default';
-  const { container } = render(<WorkoutVolume exercises={[exercise('Chest', 8, 0)]} />);
+  const { container } = render(<WorkoutVolume exercises={[exercise('Chest', 8, 0), exercise('Back', 2, 1)]} />);
   const segment = container.querySelector<HTMLElement>('.workout-volume__segment')!;
   const label = segment.querySelector<HTMLElement>('.workout-volume__segment-label')!;
   const first = label.style.color;
@@ -89,17 +89,17 @@ it('recalculates when a segment background changes', async () => {
 });
 
 it('hides narrow labels using measured text width and restores them on resize', () => {
-  const { container, rerender } = render(<WorkoutVolume exercises={[exercise('Chest', 9, 0)]} />);
+  const { container, rerender } = render(<WorkoutVolume exercises={[exercise('Chest', 9, 0), exercise('Back', 1, 1)]} />);
   const label = container.querySelector<HTMLElement>('.workout-volume__segment-label')!;
   expect(label.dataset.visible).toBe('true');
   segmentWidth = 27; // One digit needs 12px of text plus 16px of horizontal space.
   act(() => resize([], {} as ResizeObserver));
   expect(label.dataset.visible).toBe('false');
-  expect(screen.getByRole('img')).toHaveAccessibleName('Set distribution: Chest 9');
+  expect(screen.getByRole('img')).toHaveAccessibleName('Set distribution: Chest 9, Back 1');
   expect(container.querySelector('.workout-volume__count')).toHaveTextContent('9');
   segmentWidth = 36;
   act(() => resize([], {} as ResizeObserver));
   expect(label.dataset.visible).toBe('true');
-  rerender(<WorkoutVolume exercises={[exercise('Chest', 10, 0)]} />);
+  rerender(<WorkoutVolume exercises={[exercise('Chest', 10, 0), exercise('Back', 1, 1)]} />);
   expect(container.querySelector('.workout-volume__segment-label')).toHaveAttribute('data-visible', 'false');
 });

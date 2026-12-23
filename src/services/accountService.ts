@@ -2,6 +2,7 @@ import { User } from '@supabase/supabase-js';
 import { supabase } from '../supabase/client';
 import { DistanceUnit, ExerciseType } from '../types/workout';
 import { AppTheme, normalizeAppTheme } from '../utils/theme';
+import { normalizeMuscleGroup } from '../utils/normalizeMuscleGroup';
 import { ServiceResult } from './workoutService';
 
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -112,7 +113,7 @@ export async function updateCustomExercise({
     .from('exercises')
     .update({
       name: exercise.name.trim(),
-      target_muscle: exercise.target_muscle.trim(),
+      target_muscle: normalizeMuscleGroup(exercise.target_muscle),
       exercise_type: exercise.exercise_type,
       default_distance_unit:
         exercise.exercise_type === 'cardio' ? exercise.default_distance_unit : null,

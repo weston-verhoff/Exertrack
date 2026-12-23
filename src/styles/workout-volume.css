@@ -5,6 +5,10 @@
 .workout-volume__total { display: grid; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .workout-volume__total strong { font-family: var(--font-headline); font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1; }
 .workout-volume__total span { margin-top: 0.25rem; color: var(--_context-content-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.workout-volume__single { display: flex; align-items: center; gap: 0.65rem; min-width: 0; font-variant-numeric: tabular-nums; }
+.workout-volume__single-indicator { flex: none; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--color-chart-series-1); }
+.workout-volume__single-name { min-width: 0; overflow-wrap: anywhere; }
+.workout-volume__single-count { margin-left: auto; white-space: nowrap; }
 .workout-volume__distribution { display: flex; width: 100%; height: 2.25rem; overflow: hidden; border-radius: 0.5rem; background: var(--_context-surface-sunken); }
 .workout-volume__segment { display: grid; min-width: 0; height: 100%; place-items: center; box-sizing: border-box; border-right: 2px solid var(--_context-surface-raised); }
 .workout-volume__segment:last-child { border-right: 0; }
