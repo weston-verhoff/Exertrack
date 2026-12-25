@@ -1,5 +1,5 @@
-import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import { CollisionDetection, DndContext, DragEndEvent, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { fetchWorkoutsInDateRange, WorkoutWithTemplate } from '../services/workoutService';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +22,9 @@ interface Props {
   onExportSelected: (ids: string[]) => Promise<void>;
   onDeleteSelected: (ids: string[]) => Promise<string[]>;
   onMoveSelected: (updates: Array<{ id: string; date: string }>) => Promise<Array<{ id: string; date: string }>>;
+  onPlanWorkout?: (date: string) => void;
+  onImport?: () => void;
+  onExport?: () => void;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -45,13 +48,13 @@ export const getMovedWorkoutDates = (workouts: Array<{ id: string; date: string 
   }));
 };
 
-export const getCalendarDays = (month: Date) => {
+export const getCalendarDays = (month: Date, startOfWeek = 0) => {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
   const start = new Date(first);
-  start.setDate(first.getDate() - first.getDay());
+  start.setDate(first.getDate() - (first.getDay() - startOfWeek + 7) % 7);
   const end = new Date(last);
-  end.setDate(last.getDate() + (6 - last.getDay()));
+  end.setDate(last.getDate() + (6 - (last.getDay() - startOfWeek + 7) % 7));
 
   const days: Date[] = [];
   for (const cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
@@ -62,8 +65,7 @@ export const getCalendarDays = (month: Date) => {
 
 export const getBlockBannerSpans = (days: Date[], blocks: TrainingBlock[]) => {
   const keys = days.map(toDateKey);
-  const result: Array<{ block: TrainingBlock; start: number; length: number; week: number; showLabel: boolean; continuesBefore: boolean; continuesAfter: boolean }> = [];
-  const labelledBlocks = new Set<string>();
+  const result: Array<{ block: TrainingBlock; start: number; length: number; week: number; continuesBefore: boolean; continuesAfter: boolean }> = [];
   for (let week = 0; week < keys.length / 7; week += 1) {
     const first = week * 7;
     blocks.forEach(block => {
@@ -74,16 +76,14 @@ export const getBlockBannerSpans = (days: Date[], blocks: TrainingBlock[]) => {
       while (start + length < 7 && keys[first + start + length] <= end) length += 1;
       const spanStart = keys[first + start];
       const spanEnd = keys[first + start + length - 1];
-      const showLabel = !labelledBlocks.has(block.id);
-      labelledBlocks.add(block.id);
-      result.push({ block, start, length, week, showLabel, continuesBefore: block.start_date < spanStart, continuesAfter: end > spanEnd });
+      result.push({ block, start, length, week, continuesBefore: block.start_date < spanStart, continuesAfter: end > spanEnd });
     });
   }
   return result;
 };
 
-const getCalendarRange = (month: Date) => {
-  const days = getCalendarDays(month);
+const getCalendarRange = (month: Date, startOfWeek: number) => {
+  const days = getCalendarDays(month, startOfWeek);
   return {
     startDate: toDateKey(days[0]),
     endDate: toDateKey(days[days.length - 1]),
@@ -98,11 +98,22 @@ const getWorkoutExerciseNames = (workout: WorkoutWithTemplate) =>
     .filter((name): name is string => Boolean(name))
     .slice(0, 3);
 
-const getWorkoutLabel = (workout: WorkoutWithTemplate) => {
-  const exerciseNames = getWorkoutExerciseNames(workout);
-  if (exerciseNames.length > 0) return exerciseNames.join(', ');
-  return workout.template?.name ?? 'Workout';
+const getWorkoutLabelParts = (workout: WorkoutWithTemplate) => {
+  if (workout.template?.name?.trim()) return { name: workout.template.name, remaining: 0 };
+  const firstExercise = getWorkoutExerciseNames(workout)[0];
+  return {
+    name: firstExercise ?? 'Workout',
+    remaining: firstExercise ? Math.max(0, workout.workout_exercises.length - 1) : 0,
+  };
 };
+
+const getWorkoutLabel = (workout: WorkoutWithTemplate) => {
+  const { name, remaining } = getWorkoutLabelParts(workout);
+  return remaining ? `${name} +${remaining}` : name;
+};
+
+const getWorkoutStatus = (status?: string) =>
+  status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In progress' : 'Scheduled';
 
 function WorkoutDragHandle({ workout, surface, disabled }: {
   workout: WorkoutWithTemplate;
@@ -155,8 +166,14 @@ export function WorkoutCalendar({
   onExportSelected,
   onDeleteSelected,
   onMoveSelected,
+  onPlanWorkout,
+  onImport,
+  onExport,
 }: Props) {
   const { userId, user } = useAuth();
+  const startOfWeek = user ? getAccountSettings(user).startOfWeek : 0;
+  const monthInputRef = useRef<HTMLInputElement>(null);
+  const overflowRef = useRef<HTMLDetailsElement>(null);
   const [trainingBlocks, setTrainingBlocks] = useState<TrainingBlock[]>([]);
   const [blockLoadError, setBlockLoadError] = useState<string | null>(null);
   const [openBlockId, setOpenBlockId] = useState<string | null>(null);
@@ -190,7 +207,7 @@ export function WorkoutCalendar({
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    const { startDate, endDate } = getCalendarRange(month);
+    const { startDate, endDate } = getCalendarRange(month, startOfWeek);
 
     setLoading(true);
     setLoadError(false);
@@ -207,9 +224,9 @@ export function WorkoutCalendar({
     return () => {
       active = false;
     };
-  }, [month, userId]);
+  }, [month, userId, startOfWeek]);
 
-  const days = useMemo(() => getCalendarDays(month), [month]);
+  const days = useMemo(() => getCalendarDays(month, startOfWeek), [month, startOfWeek]);
   const workoutsByDate = useMemo(() => {
     const grouped = new Map<string, WorkoutWithTemplate[]>();
     workouts.forEach(workout => {
@@ -352,27 +369,35 @@ export function WorkoutCalendar({
     <DndContext sensors={sensors} collisionDetection={calendarCollisionDetection} onDragEnd={event => void moveIndividualWorkout(event)}>
     <section className="workout-calendar" data-tone="workout" aria-labelledby="workout-calendar-title">
       <div className="workout-calendar__toolbar">
-        <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month">
-          <ChevronLeft aria-hidden="true" size={22} />
-        </button>
-        <div>
-          <h2 id="workout-calendar-title">{monthLabel}</h2>
-          {!selectionMode && (
-            <button
-              type="button"
-              className="workout-calendar__today"
-              onClick={() => {
-                const today = new Date();
-                setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-                setSelectedDate(toDateKey(today));
-              }}
-            >
-              Today
-            </button>
-          )}
-          {!selectionMode ? (
-            <button type="button" className="workout-calendar__select" onClick={() => setSelectionMode(true)}>Select</button>
-          ) : (
+        <div className="workout-calendar__navigation">
+          <button type="button" className="workout-calendar__nav-button" onClick={() => changeMonth(-1)} aria-label="Previous month"><ChevronLeft aria-hidden="true" size={19} /></button>
+          <h2 id="workout-calendar-title">
+            <button type="button" className="workout-calendar__month-button" onClick={() => {
+              const input = monthInputRef.current;
+              if (!input) return;
+              if (typeof input.showPicker === 'function') {
+                try { input.showPicker(); return; } catch { /* Focus the native control when a picker is unavailable. */ }
+              }
+              input.focus();
+              input.click();
+            }}>{monthLabel}</button>
+          </h2>
+          <input ref={monthInputRef} className="workout-calendar__month-input" type="month" aria-label="Choose month and year" value={`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`} onChange={event => {
+            if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+            const [year, monthNumber] = event.target.value.split('-').map(Number);
+            setMonth(new Date(year, monthNumber - 1, 1));
+            setSelectedDate(`${event.target.value}-01`);
+          }} />
+          <button type="button" className="workout-calendar__nav-button" onClick={() => changeMonth(1)} aria-label="Next month"><ChevronRight aria-hidden="true" size={19} /></button>
+        </div>
+        <div className="workout-calendar__toolbar-actions">
+          <button type="button" className="workout-calendar__today" onClick={() => {
+            const today = new Date();
+            setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+            setSelectedDate(toDateKey(today));
+          }}>Today</button>
+          <button type="button" className="workout-calendar__plan" onClick={() => onPlanWorkout?.(selectedDate)}><Plus aria-hidden="true" size={16} />Plan a Workout</button>
+          {selectionMode ? (
             <div className="workout-calendar__selection-actions" aria-label="Selected workout actions" role="group">
               <span>{selectedWorkouts.size} selected</span>
               <WorkoutButton label="Export" loading={selectionBusy} loadingLabel="Working…" disabled={selectedWorkouts.size === 0} size="sm" onClick={() => void exportSelection()} />
@@ -383,15 +408,21 @@ export function WorkoutCalendar({
               <WorkoutButton label="Done" variant="quiet" disabled={selectionBusy} size="sm" onClick={cancelSelection} />
               <WorkoutButton label="Delete" variant="secondary" intent="danger" disabled={selectedWorkouts.size === 0 || selectionBusy} size="sm" onClick={() => setShowDeleteDialog(true)} />
             </div>
+          ) : (
+            <details className="workout-calendar__overflow" ref={overflowRef}>
+              <summary aria-label="More calendar actions" title="More calendar actions"><MoreHorizontal aria-hidden="true" size={20} /></summary>
+              <div className="workout-calendar__overflow-menu">
+                <button type="button" onClick={() => { overflowRef.current?.removeAttribute('open'); onImport?.(); }} disabled={!userId}>Import</button>
+                <button type="button" onClick={() => { overflowRef.current?.removeAttribute('open'); onExport?.(); }}>Export</button>
+                <button type="button" onClick={() => { overflowRef.current?.removeAttribute('open'); setSelectionMode(true); }}>Select Workouts</button>
+              </div>
+            </details>
           )}
         </div>
-        <button type="button" onClick={() => changeMonth(1)} aria-label="Next month">
-          <ChevronRight aria-hidden="true" size={22} />
-        </button>
       </div>
       <div className="workout-calendar__scroll">
         <div className="workout-calendar__grid" aria-label={`${monthLabel} workout calendar`} role="group">
-          {WEEKDAYS.map((day, index) => (
+          {Array.from({ length: 7 }, (_, index) => WEEKDAYS[(index + startOfWeek) % 7]).map((day, index) => (
             <div className="workout-calendar__weekday" style={{ gridColumn: index + 1, gridRow: 1 }} key={day}>{day}</div>
           ))}
           {days.map((day, index) => {
@@ -428,8 +459,8 @@ export function WorkoutCalendar({
                 </button>
                 <div className="workout-calendar__events">
                   {dayWorkouts.map(workout => {
-                    const exerciseNames = getWorkoutExerciseNames(workout);
                     const isSelected = selectedWorkouts.has(workout.id);
+                    const { name, remaining } = getWorkoutLabelParts(workout);
                     return (
                       <div className="workout-calendar__event-wrap" key={workout.id}>
                         <button
@@ -444,16 +475,10 @@ export function WorkoutCalendar({
                               {isSelected ? <Check size={12} strokeWidth={3} /> : null}
                             </span>
                           )}
-                          {exerciseNames.length > 0 ? (
-                            <ul>
-                              {exerciseNames.map((name, index) => (
-                                <li key={`${name}-${index}`}>{name}</li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <span>{getWorkoutLabel(workout)}</span>
-                          )}
-                          {!selectionMode && <strong>View</strong>}
+                          <span className="workout-calendar__event-title">
+                            {name}{remaining > 0 && <> <span className="workout-calendar__event-extra">+{remaining}</span></>}
+                          </span>
+                          <span className="workout-calendar__event-status">{getWorkoutStatus(workout.status)}</span>
                         </button>
                         {selectionMode && <WorkoutDragHandle workout={workout} surface="calendar" disabled={selectionBusy} />}
                       </div>
@@ -463,7 +488,7 @@ export function WorkoutCalendar({
               </CalendarDropDay>
             );
           })}
-          {bannerSpans.map(({ block, start, length, week, showLabel, continuesBefore, continuesAfter }) => {
+          {bannerSpans.map(({ block, start, length, week, continuesBefore, continuesAfter }) => {
             const status = blockStatus(block, todayKey);
             return <button
               key={`${block.id}-${week}`}
@@ -473,7 +498,7 @@ export function WorkoutCalendar({
               title={block.name}
               aria-label={`View training block ${block.name}`}
               onClick={() => setOpenBlockId(block.id)}
-            >{showLabel && <span>{block.name}</span>}</button>;
+            ><span>{block.name}</span></button>;
           })}
         </div>
       </div>
@@ -485,23 +510,14 @@ export function WorkoutCalendar({
         ) : (
           <div className="workout-calendar__agenda-list">
             {selectedDateWorkouts.map(workout => {
-              const exerciseNames = getWorkoutExerciseNames(workout);
               const isSelected = selectedWorkouts.has(workout.id);
               return (
                 <article className={`workout-calendar__agenda-item${isSelected ? ' workout-calendar__agenda-item--selected' : ''}`} key={workout.id}>
                   <div>
                     <span className="workout-calendar__agenda-status">
-                      {workout.status === 'completed' ? 'Completed' : workout.status === 'in_progress' ? 'In progress' : 'Scheduled'}
+                      {getWorkoutStatus(workout.status)}
                     </span>
-                    {exerciseNames.length > 0 ? (
-                      <ul>
-                        {exerciseNames.map((name, index) => (
-                          <li key={`${name}-${index}`}>{name}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{getWorkoutLabel(workout)}</p>
-                    )}
+                    <p>{getWorkoutLabel(workout)}</p>
                   </div>
                   <button type="button" aria-pressed={selectionMode ? isSelected : undefined} onClick={() => selectionMode ? toggleWorkoutSelection(workout) : setSelectedWorkout(workout)}>
                     {selectionMode ? (isSelected ? 'Selected' : 'Select') : 'View'}

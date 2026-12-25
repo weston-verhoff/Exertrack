@@ -218,7 +218,12 @@ export default function PlanSession() {
   const [typeFilter, setTypeFilter] = useState('');
   const [recentExerciseIds, setRecentExerciseIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(
-    () => new Date().toISOString().split('T')[0]
+    () => {
+      const requestedDate = searchParams.get('date');
+      return requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && !Number.isNaN(new Date(`${requestedDate}T12:00:00`).getTime())
+        ? requestedDate
+        : new Date().toISOString().split('T')[0];
+    }
   );
   const [selectedExercisesData, setSelectedExercisesData] = useState<
     BuilderExerciseConfig[]

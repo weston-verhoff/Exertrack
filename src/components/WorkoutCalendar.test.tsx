@@ -4,9 +4,10 @@ import { fetchWorkoutsInDateRange } from '../services/workoutService';
 import { WorkoutWithTemplate } from '../services/workoutService';
 import { fetchTrainingBlocks } from '../services/trainingBlockService';
 import { TrainingBlock } from '../utils/trainingBlocks';
+import { useAuth } from '../context/AuthContext';
 
 jest.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ userId: 'user-1' }),
+  useAuth: jest.fn(() => ({ userId: 'user-1' })),
 }));
 
 jest.mock('../services/workoutService', () => ({
@@ -39,6 +40,7 @@ const trainingBlock: TrainingBlock = {
 describe('WorkoutCalendar', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useAuth).mockReturnValue({ userId: 'user-1' } as any);
     jest.mocked(fetchWorkoutsInDateRange).mockResolvedValue({
       data: [workout],
       error: null,
@@ -58,20 +60,52 @@ describe('WorkoutCalendar', () => {
     expect(days[days.length - 1].getDay()).toBe(6);
   });
 
+  it('starts weeks and fetches the range according to account preference', async () => {
+    expect(getCalendarDays(new Date(2026, 8, 1), 1)[0].getDay()).toBe(1);
+    jest.mocked(useAuth).mockReturnValue({ userId: 'user-1', user: { user_metadata: { start_of_week: 1 } } } as any);
+    render(<WorkoutCalendar initialWorkouts={[]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} />);
+    expect(screen.getAllByText('Mon')[0]).toBeInTheDocument();
+    await waitFor(() => expect(fetchWorkoutsInDateRange).toHaveBeenCalledWith({ userId: 'user-1', startDate: '2026-08-31', endDate: '2026-10-04' }));
+  });
+
+  it('plans the selected empty date and exposes secondary actions in the overflow', () => {
+    const onPlanWorkout = jest.fn();
+    const onImport = jest.fn();
+    const onExport = jest.fn();
+    render(<WorkoutCalendar initialWorkouts={[]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} onPlanWorkout={onPlanWorkout} onImport={onImport} onExport={onExport} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show workouts for 2026-09-24' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Plan a Workout' }));
+    expect(onPlanWorkout).toHaveBeenCalledWith('2026-09-24');
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(onImport).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('Choose month and year'), { target: { value: '2026-11' } });
+    expect(screen.getByRole('heading', { name: 'November 2026' })).toBeInTheDocument();
+  });
+
+  it('uses the first exercise and remaining count without a workout name', () => {
+    const exercises = ['Squat', 'Deadlift', 'Leg Curl'].map((name, order) => ({ id: `we-${order}`, exercise_id: `ex-${order}`, order, exercise: { id: `ex-${order}`, name, target_muscle: 'Legs', exercise_type: 'strength' as const }, workout_sets: [] }));
+    render(<WorkoutCalendar initialWorkouts={[{ ...workout, template: null, workout_exercises: exercises, status: 'in_progress' }]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} />);
+    expect(screen.getByRole('button', { name: 'View Squat +2 on 2026-09-25' })).toHaveTextContent('In progress');
+    expect(screen.getByText('+2')).toHaveClass('workout-calendar__event-extra');
+  });
+
   it('clips block banners across weeks and months and opens details', async () => {
     const august = getBlockBannerSpans(getCalendarDays(new Date(2026, 7, 1)), [trainingBlock]);
     const september = getBlockBannerSpans(getCalendarDays(new Date(2026, 8, 1)), [trainingBlock]);
     const october = getBlockBannerSpans(getCalendarDays(new Date(2026, 9, 1)), [trainingBlock]);
-    expect(august.find(span => span.length === 1)).toEqual(expect.objectContaining({ showLabel: true, continuesBefore: false, continuesAfter: true }));
-    expect(september[0]).toEqual(expect.objectContaining({ start: 0, length: 7, showLabel: true, continuesBefore: true, continuesAfter: true }));
-    expect(september.filter(span => span.showLabel)).toHaveLength(1);
-    expect(september[1]).toEqual(expect.objectContaining({ showLabel: false, continuesBefore: true, continuesAfter: true }));
-    expect(october[0]).toEqual(expect.objectContaining({ showLabel: true, continuesBefore: true, continuesAfter: true }));
-    expect(october[1]).toEqual(expect.objectContaining({ showLabel: false, continuesBefore: true, continuesAfter: false }));
+    expect(august.find(span => span.length === 1)).toEqual(expect.objectContaining({ continuesBefore: false, continuesAfter: true }));
+    expect(september[0]).toEqual(expect.objectContaining({ start: 0, length: 7, continuesBefore: true, continuesAfter: true }));
+    expect(september[1]).toEqual(expect.objectContaining({ continuesBefore: true, continuesAfter: true }));
+    expect(october[0]).toEqual(expect.objectContaining({ continuesBefore: true, continuesAfter: true }));
+    expect(october[1]).toEqual(expect.objectContaining({ continuesBefore: true, continuesAfter: false }));
     jest.mocked(fetchTrainingBlocks).mockResolvedValue({ data: [trainingBlock], error: null });
     render(<WorkoutCalendar initialWorkouts={[]} onDelete={jest.fn()} onStatusChange={jest.fn()} onWorkoutUpdated={jest.fn()} onExportSelected={jest.fn().mockResolvedValue(undefined)} onDeleteSelected={jest.fn().mockResolvedValue([])} onMoveSelected={jest.fn().mockResolvedValue([])} />);
     const banner = await screen.findAllByRole('button', { name: 'View training block Fall Build' });
-    expect(banner.filter(button => button.textContent === 'Fall Build')).toHaveLength(1);
+    expect(banner.every(button => button.textContent === 'Fall Build')).toBe(true);
     expect(banner[0]).toHaveClass('workout-calendar__block-banner--active');
     expect(banner[0]).toHaveClass('workout-calendar__block-banner--continues-before', 'workout-calendar__block-banner--continues-after');
     fireEvent.click(banner[0]);
@@ -206,9 +240,9 @@ describe('WorkoutCalendar', () => {
       />
     );
 
-    expect(screen.getAllByText('Squat').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Deadlift').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Leg Curl').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'View Leg day on 2026-09-25' })).toHaveTextContent('Leg day');
+    expect(screen.queryAllByText('Deadlift')).toHaveLength(0);
+    expect(screen.queryAllByText('Leg Curl')).toHaveLength(0);
     expect(screen.queryAllByText('Calf Raise')).toHaveLength(0);
     await waitFor(() => expect(document.querySelector('.workout-calendar__message[role="status"]')).not.toBeInTheDocument());
   });
@@ -252,7 +286,8 @@ describe('WorkoutCalendar', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Workouts' }));
     const selectableWorkout = screen.getByRole('button', { name: 'Select Leg day on 2026-09-25' });
     expect(selectableWorkout).toHaveClass('workout-calendar__event--selectable');
     fireEvent.click(selectableWorkout);
@@ -265,7 +300,7 @@ describe('WorkoutCalendar', () => {
     await waitFor(() => expect(onExportSelected).toHaveBeenCalledWith(['workout-1']));
     expect(screen.getByRole('button', { name: 'Export' })).not.toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+    expect(screen.getByLabelText('More calendar actions')).toBeInTheDocument();
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
   });
 
@@ -295,7 +330,8 @@ describe('WorkoutCalendar', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Workouts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Upper body on 2026-09-28' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Leg day on 2026-09-25' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move' }));
@@ -310,7 +346,7 @@ describe('WorkoutCalendar', () => {
       { id: 'workout-1', date: '2026-10-30' },
     ]);
     expect(screen.getByRole('heading', { name: 'October 2026' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+    expect(screen.getByLabelText('More calendar actions')).toBeInTheDocument();
   });
 
   it('shows a selected workout moved in from a different month', async () => {
@@ -332,7 +368,8 @@ describe('WorkoutCalendar', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Workouts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Leg day on 2026-09-25' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Select October workout on 2026-10-04' })).toBeInTheDocument());

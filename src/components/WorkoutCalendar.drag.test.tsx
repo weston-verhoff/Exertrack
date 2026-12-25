@@ -53,7 +53,8 @@ describe('WorkoutCalendar individual drag move', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Drag Leg day to another day' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Workouts' }));
     expect(screen.getAllByRole('button', { name: 'Drag Leg day to another day' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Drag Upper body to another day' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select Leg day on 2026-09-25' }));

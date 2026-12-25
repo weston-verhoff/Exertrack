@@ -1,7 +1,6 @@
 // src/pages/past.tsx
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Plus, Upload } from 'lucide-react'
 import { Layout } from '../components/Layout'
 import { WorkoutCard } from '../components/WorkoutCard'
 import { WorkoutButton } from '../components/WorkoutButton'
@@ -325,11 +324,6 @@ export default function PastWorkouts() {
   return (
     <Layout unboxed>
 		<div className="past-workouts-page">
-			<div className="past-workouts-page__actions">
-				<WorkoutButton label="Plan a Workout" icon={<Plus size={18} />} onClick={() => navigate('/plan')} />
-				<WorkoutButton label="Import" icon={<Upload size={18} />} variant="secondary" disabled={!userId} onClick={() => setImportDrawerOpen(true)} />
-				<WorkoutButton label="Export" icon={<Download size={18} />} variant="secondary" onClick={() => setExportDrawerOpen(true)} />
-			</div>
 			<WorkoutCalendar
 				initialWorkouts={workouts}
 				onDelete={deleteWorkout}
@@ -342,6 +336,9 @@ export default function PastWorkouts() {
 				onExportSelected={ids => exportWorkouts('selected', { selectedIds: ids }).then(() => undefined)}
 				onDeleteSelected={deleteSelectedWorkouts}
 				onMoveSelected={moveSelectedWorkouts}
+				onPlanWorkout={date => navigate(`/plan?date=${date}`)}
+				onImport={() => setImportDrawerOpen(true)}
+				onExport={() => setExportDrawerOpen(true)}
 			/>
 			<h2 style={{textAlign:'center'}}>Future Workouts</h2>
 			{loading ? (

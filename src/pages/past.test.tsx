@@ -84,6 +84,7 @@ describe('PastWorkouts export actions', () => {
     render(<PastWorkouts />);
 
     expect(screen.getByRole('button', { name: 'Plan a Workout' })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 
     const drawer = screen.getByText('Export workouts').closest('aside');
@@ -103,6 +104,7 @@ describe('PastWorkouts export actions', () => {
       id: 'today-active', date: getLocalDateKey(), status: 'in_progress', workout_exercises: [],
     }] as any, error: null });
     render(<PastWorkouts />);
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     const drawer = within(screen.getByText('Export workouts').closest('aside')!);
     fireEvent.click(drawer.getByRole('radio', { name: 'This week' }));
@@ -125,6 +127,7 @@ describe('PastWorkouts export actions', () => {
       workout('canceled', '2099-01-15', 'canceled', 'Canceled Curl'),
     ] as any, error: null });
     render(<PastWorkouts />);
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     const drawer = within(screen.getByText('Export workouts').closest('aside')!);
     fireEvent.click(drawer.getByRole('radio', { name: 'Training block' }));
@@ -149,6 +152,7 @@ describe('PastWorkouts export actions', () => {
     );
     render(<PastWorkouts />);
 
+    fireEvent.click(screen.getByLabelText('More calendar actions'));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     const drawer = screen.getByText('Export workouts').closest('aside')!;
     const drawerQueries = within(drawer);
@@ -193,7 +197,8 @@ describe('PastWorkouts export actions', () => {
       });
       render(<PastWorkouts />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+      fireEvent.click(screen.getByLabelText('More calendar actions'));
+      fireEvent.click(screen.getByRole('button', { name: 'Select Workouts' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Select Leg day on 2026-09-25' }));
       fireEvent.click(screen.getByRole('button', { name: 'Move' }));
       fireEvent.change(screen.getByLabelText('New date for first workout'), { target: { value: '2026-09-26' } });
